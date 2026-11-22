@@ -7,6 +7,7 @@ from Foundation.Providers.AuthProvider import AuthProvider
 from Foundation.Providers.ConsentProvider import ConsentProvider
 from Foundation.Providers.LeaderboardProvider import LeaderboardProvider
 from Foundation.Systems.SystemAndroid import SystemAndroid
+from Foundation.Systems.SystemMonetization import SystemMonetization
 from Foundation.TaskManager import TaskManager
 from Foundation.Utils import SimpleLogger
 
@@ -408,7 +409,12 @@ class SystemGoogleServices(SystemAndroid):
             Notification.notify(Notificator.onPayPending, prod_id)
 
     @staticmethod
-    def __cbBillingPurchaseDeliver(products, transaction_id, cb):
+    def __cbBillingPurchaseDeliver(products, transaction_id, account_token, cb=None):
+        if cb is None:
+            # Older engines pass the callback as the third argument.
+            cb = account_token
+            account_token = None
+
         products = [prod_id for prod_id in products if prod_id is not None]
 
         if len(products) == 0:
@@ -433,7 +439,7 @@ class SystemGoogleServices(SystemAndroid):
 
                 with tc.addParallelTask(2) as (response, request):
                     response.addListener(Notificator.onPayRewardResult, Filter=_filter)
-                    request.addNotify(Notificator.onPaySuccess, prod_id, transaction_id)
+                    request.addFunction(SystemMonetization.deliverStorePurchase, prod_id, transaction_id, account_token)
 
             def _complete():
                 cb(successful_holder.get(), {})

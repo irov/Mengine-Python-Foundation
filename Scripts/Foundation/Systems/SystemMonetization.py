@@ -159,6 +159,15 @@ class SystemMonetization(System):
         SystemMonetization._purchase_delivery_enabled = enabled
 
     @staticmethod
+    def deliverStorePurchase(prod_id, transaction_id, account_token=None):
+        if not account_token or SystemMonetization._purchase_delivery_enabled is False:
+            Notification.notify(Notificator.onPaySuccess, prod_id, transaction_id)
+            return
+
+        SystemMonetization._revoked_products.discard(prod_id)
+        SystemMonetization._receivePurchase(prod_id, transaction_id, False, account_token.lower())
+
+    @staticmethod
     def _onPaySuccess(prod_id, transaction_id=None):
         if SystemMonetization._purchase_delivery_enabled is False:
             return False
@@ -1165,7 +1174,7 @@ class SystemMonetization(System):
     # storage interaction ---
 
     @staticmethod
-    def _receivePurchase(prod_id, transaction_id, restore):
+    def _receivePurchase(prod_id, transaction_id, restore, account_token=None):
         product = MonetizationManager.getProductInfo(prod_id)
         if product is None or (restore and product.isConsumable()):
             Notification.notify(Notificator.onPayRewardResult, prod_id, transaction_id, False)
@@ -1176,9 +1185,10 @@ class SystemMonetization(System):
         duplicate = any(item["product"] == prod_id and item["transaction"] == transaction_id for item in pending)
         if duplicate is False:
             account_id = None
-            if Mengine.hasCurrentAccount() is True and Mengine.isCurrentDefaultAccount() is False:
+            if account_token is None and Mengine.hasCurrentAccount() is True and Mengine.isCurrentDefaultAccount() is False:
                 account_id = Mengine.getCurrentAccountName()
-            pending.append(dict(product=prod_id, transaction=transaction_id, account=account_id, restore=restore))
+            pending.append(dict(product=prod_id, transaction=transaction_id, account=account_id,
+                                restore=restore, account_token=account_token))
 
         SystemMonetization._applyPendingPurchases()
         return False
@@ -1193,7 +1203,16 @@ class SystemMonetization(System):
                 return None
             account_id = Mengine.getCurrentAccountName()
             if purchase["account"] is None:
-                purchase["account"] = account_id
+                account_token = purchase["account_token"]
+                if account_token is None:
+                    purchase["account"] = account_id
+                else:
+                    for candidate_id in Mengine.getAccounts():
+                        if Mengine.getAccountPurchaseToken(candidate_id) == account_token:
+                            purchase["account"] = candidate_id
+                            break
+                    if purchase["account"] is None:
+                        return False
             if purchase["account"] != account_id:
                 return None
 
@@ -1231,6 +1250,13 @@ class SystemMonetization(System):
                 continue  # A post-commit callback stopped the monetization system.
             if successful is None:
                 continue  # Keep both the purchase and the SDK listener until runtime dependencies are ready.
+
+            if successful is True and purchase["account_token"] is not None:
+                if Mengine.hasCurrentAccount() is True and Mengine.getCurrentAccountName() == purchase["account"]:
+                    # Keep the pending entry during this notification to suppress duplicate delivery.
+                    Notification.notify(Notificator.onPaySuccess, purchase["product"], purchase["transaction"])
+                    if purchase not in SystemMonetization._pending_account_purchases:
+                        continue
 
             SystemMonetization._pending_account_purchases.remove(purchase)
             Notification.notify(Notificator.onPayRewardResult, purchase["product"], purchase["transaction"], successful)
