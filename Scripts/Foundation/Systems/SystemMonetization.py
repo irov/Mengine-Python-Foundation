@@ -136,7 +136,7 @@ class SystemMonetization(System):
             return str(_id) == str(real_prod_id)
 
         with source.addParallelTask(2) as (respond, pay):
-            with respond.addRaceTask(4) as (timeout, success, fail, cancel):
+            with respond.addRaceTask(5) as (timeout, success, fail, cancel, pending):
                 timeout.addDelay(TIMEOUT)
                 timeout.addFunction(_Log, "[pay] timeout {}ms: {}".format(TIMEOUT, prod_id))
                 if callable(scopeTimeout) is True:
@@ -151,6 +151,7 @@ class SystemMonetization(System):
                     fail.addScope(scopeFail)
 
                 cancel.addListener(Notificator.onPayCancelled, Filter=__filter)
+                pending.addListener(Notificator.onPayPending, Filter=__filter)
 
             pay.addFunction(cls.pay, prod_id=prod_id)
 
