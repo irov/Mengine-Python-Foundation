@@ -40,12 +40,8 @@ class AccountManager(Manager):
 
     @staticmethod
     def onCreateDefaultAccount():
-        DefaultAccount = Mengine.createAccount()
+        DefaultAccount = Mengine.createDefaultAccount()
 
-        Mengine.selectAccount(DefaultAccount)
-        Mengine.setDefaultAccount(DefaultAccount)
-
-        Mengine.changeCurrentAccountSettingBool("Default", True)
         Mengine.changeCurrentAccountSetting("Name", u"Default")
 
         DefaultMusicVolume = DefaultManager.getDefaultFloat("DefaultMusicVolume", 0.5)

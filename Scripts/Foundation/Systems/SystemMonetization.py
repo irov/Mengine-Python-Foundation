@@ -26,6 +26,7 @@ class SystemMonetization(System):
     _pending_account_purchases = []  # purchases waiting for their account or reward systems
     _pending_purchase_timer = None
     _applying_pending_purchases = False
+    _repeat_pending_purchase_pass = False
     _purchase_delivery_enabled = True
     _revoked_products = set()
 
@@ -1050,6 +1051,8 @@ class SystemMonetization(System):
 
     def setupObservers(self):
         self.addObserver(Notificator.onSelectAccount, self._onSelectAccount)
+        self.addObserver(Notificator.onSelectAccountComplete, self._onAccountChanged)
+        self.addObserver(Notificator.onDeleteAccount, self._onDeleteAccount)
         self.addObserver(Notificator.onSessionLoadComplete, self._applyPendingPurchases)
 
         # payment
@@ -1076,14 +1079,27 @@ class SystemMonetization(System):
     def _onSelectAccount(self, account_id):
         if self._loaded_account != account_id and self.loadData() is False:
             return False
-        # Default-account creation sets its flag after onSelectAccount returns.
-        with TaskManager.createTaskChain(Global=True) as tc:
-            tc.addDelay(0)
-            tc.addFunction(self._applyPendingPurchases)
 
         self._initAdvertCounterText()
         self.updateAvailableAds()
         return False
+
+    def _onDeleteAccount(self, account_id):
+        for purchase in SystemMonetization._pending_account_purchases:
+            if purchase["account"] != account_id:
+                continue
+
+            self._onAccountChanged()
+            break
+
+        return False
+
+    def _onAccountChanged(self):
+        if SystemMonetization._applying_pending_purchases is True:
+            SystemMonetization._repeat_pending_purchase_pass = True
+            return False
+
+        return self._applyPendingPurchases()
 
     @staticmethod
     def _onChangeGold(account_id, value):
@@ -1261,11 +1277,17 @@ class SystemMonetization(System):
     def _applyPendingPurchases():
         if SystemMonetization._applying_pending_purchases is True:
             return False
+
         SystemMonetization._applying_pending_purchases = True
         try:
-            SystemMonetization._processPendingPurchases()
+            while True:
+                SystemMonetization._repeat_pending_purchase_pass = False
+                SystemMonetization._processPendingPurchases()
+                if SystemMonetization._repeat_pending_purchase_pass is False:
+                    break
         finally:
             SystemMonetization._applying_pending_purchases = False
+            SystemMonetization._repeat_pending_purchase_pass = False
             SystemMonetization._schedulePendingPurchases()
         return False
 
@@ -1292,9 +1314,26 @@ class SystemMonetization(System):
 
     @staticmethod
     def _schedulePendingPurchases():
-        if not SystemMonetization._pending_account_purchases:
+        pending = SystemMonetization._pending_account_purchases
+        if not pending:
             SystemMonetization._cancelPendingPurchaseTimer()
-        elif SystemMonetization._pending_purchase_timer is None:
+            return
+
+        if Mengine.hasCurrentAccount() is True and Mengine.isCurrentDefaultAccount() is False:
+            account_id = Mengine.getCurrentAccountName()
+            needs_retry = False
+
+            for purchase in pending:
+                purchase_account_id = purchase["account"]
+                if purchase_account_id is None or purchase_account_id == account_id:
+                    needs_retry = True
+                    break
+
+            if needs_retry is False:
+                SystemMonetization._cancelPendingPurchaseTimer()
+                return
+
+        if SystemMonetization._pending_purchase_timer is None:
             # Poll only while deliveries are pending; systems can become ready after session load or on a new profile.
             # The global scheduler survives scene changes, which flush the local one.
             SystemMonetization._pending_purchase_timer = Mengine.scheduleGlobal(250, SystemMonetization._retryPendingPurchases)

@@ -751,7 +751,8 @@ def onInitialize():
         if isGlobal is True:
             return
 
-        Mengine.addCurrentAccountSetting("Default", u"False", None)
+        is_default_account = Mengine.isCurrentDefaultAccount()
+        Mengine.addCurrentAccountSettingBool("Default", is_default_account, None)
         Mengine.addCurrentAccountSetting("SelectedLanguage", u"", None)
 
         def __changeMute(account_id, value):
@@ -760,7 +761,7 @@ def onInitialize():
             Notification.notify(Notificator.onMute, Mute)
 
         Mute = Mengine.isMute()
-        Mengine.addCurrentAccountSetting("Mute", unicode(Mute), __changeMute)
+        Mengine.addCurrentAccountSettingBool("Mute", Mute, __changeMute)
 
         # SOUND\MUSIC params
 
@@ -789,9 +790,9 @@ def onInitialize():
         default_voice_mute = DefaultManager.getDefaultBool("DefaultVoiceMute", False)
         default_sound_mute = DefaultManager.getDefaultBool("DefaultSoundMute", False)
 
-        Mengine.addCurrentAccountSetting("MuteMusic", unicode(default_music_mute), __updateMusicMute)
-        Mengine.addCurrentAccountSetting("MuteVoice", unicode(default_voice_mute), __updateVoiceMute)
-        Mengine.addCurrentAccountSetting("MuteSound", unicode(default_sound_mute), __updateSoundMute)
+        Mengine.addCurrentAccountSettingBool("MuteMusic", default_music_mute, __updateMusicMute)
+        Mengine.addCurrentAccountSettingBool("MuteVoice", default_voice_mute, __updateVoiceMute)
+        Mengine.addCurrentAccountSettingBool("MuteSound", default_sound_mute, __updateSoundMute)
 
         def __updateMusicVolume(account_id, value):
             Mengine.musicSetVolume(float(value))
@@ -810,7 +811,7 @@ def onInitialize():
         Mengine.addCurrentAccountSetting("VoiceVolume", unicode(default_voice_volume), __updateVoiceVolume)
         Mengine.addCurrentAccountSetting("SoundVolume", unicode(default_sound_volume), __updateSoundVolume)
 
-        Mengine.addCurrentAccountSetting("MuteVibration", u"False", None)
+        Mengine.addCurrentAccountSettingBool("MuteVibration", False, None)
 
         def __changeCursor(account_id, value):
             Cursor = value == u"True"
@@ -819,14 +820,14 @@ def onInitialize():
             Mengine.setCursorMode(Cursor)
 
         Cursor = Mengine.getCursorMode()
-        Mengine.addCurrentAccountSetting("Cursor", unicode(Cursor), __changeCursor)
+        Mengine.addCurrentAccountSettingBool("Cursor", Cursor, __changeCursor)
 
         def __changeCustomCursor(account_id, value):
             is_custom_cursor = value == u"True"
             Notification.notify(Notificator.onCustomCursor, is_custom_cursor)
 
         CustomCursor = Mengine.getGameParamBool("CustomCursor", True)
-        Mengine.addCurrentAccountSetting("CustomCursor", unicode(CustomCursor), __changeCustomCursor)
+        Mengine.addCurrentAccountSettingBool("CustomCursor", CustomCursor, __changeCustomCursor)
 
         def __changeFullscreen(account_id, value):
             Fullscreen = value == u"True"
@@ -835,7 +836,7 @@ def onInitialize():
             Mengine.setFullscreenMode(Fullscreen)
 
         Fullscreen = Mengine.getGameParamBool("Fullscreen", Mengine.getFullscreenMode())
-        Mengine.addCurrentAccountSetting("Fullscreen", unicode(Fullscreen), __changeFullscreen)
+        Mengine.addCurrentAccountSettingBool("Fullscreen", Fullscreen, __changeFullscreen)
 
         def __changeWidescreen(account_id, value):
             Widescreen = value == u"True"
@@ -844,11 +845,11 @@ def onInitialize():
             Mengine.setFixedDisplayResolution(Widescreen)
 
         Widescreen = Mengine.getGameParamBool("Widescreen", Mengine.getFixedDisplayResolution())
-        Mengine.addCurrentAccountSetting("Widescreen", unicode(Widescreen), __changeWidescreen)
+        Mengine.addCurrentAccountSettingBool("Widescreen", Widescreen, __changeWidescreen)
 
-        Mengine.addCurrentAccountSetting("Save", unicode(False), None)
-        Mengine.addCurrentAccountSetting("SessionSave", unicode(False), None)
-        Mengine.addCurrentAccountSetting("InvalidLoad", unicode(False), None)
+        Mengine.addCurrentAccountSettingBool("Save", False, None)
+        Mengine.addCurrentAccountSettingBool("SessionSave", False, None)
+        Mengine.addCurrentAccountSettingBool("InvalidLoad", False, None)
 
     AccountManager.addCreateAccountExtra(accountSetuper)
 

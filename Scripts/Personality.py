@@ -35,6 +35,7 @@ def onPreparation(isDebug):
         , "onFixedContentResolution"
         , "onCursorMode"
         , "onSelectAccount"
+        , "onSelectAccountComplete"
         , "onRenderViewportChange"
         , "onGameViewportChange"
         , "onSafeAreaViewportChange"
@@ -223,6 +224,14 @@ def onCursorMode(mode):
 
 def onSelectAccount(accountID):
     Notification.notify(Notificator.onSelectAccount, accountID)
+
+    if Mengine.hasCurrentAccount() is False:
+        return
+
+    if Mengine.getCurrentAccountName() != accountID:
+        return
+
+    Notification.notify(Notificator.onSelectAccountComplete)
 
 def onRenderViewport(viewport, contentResolution):
     Notification.notify(Notificator.onRenderViewportChange, viewport, contentResolution)
