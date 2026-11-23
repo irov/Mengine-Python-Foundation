@@ -286,8 +286,6 @@ class SystemGoogleServices(SystemAndroid):
 
         SystemGoogleServices.__cbRestoreTasks()
 
-        Mengine.androidMethod(GOOGLE_GAME_SOCIAL_PLUGIN, "requestAchievementsState")
-
     @staticmethod
     def __cbNeedIntentSign():
         _Log("[Auth cb] silent login error - call intent login this time", err=True)
