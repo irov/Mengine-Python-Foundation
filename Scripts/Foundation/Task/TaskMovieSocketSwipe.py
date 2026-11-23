@@ -101,8 +101,8 @@ class TaskMovieSocketSwipe(TaskAlias, MixinMovie):
             if cb is None:
                 __removeHandlers()
             else:
-                self.MoveAdapter = Mengine.addMouseMoveHandler(__mouseMove)
-                self.ButtonAdapter = Mengine.addMouseButtonHandler(__mouseClick, isSkip, cb)
+                self.MoveAdapter = Mengine.addMouseMoveHandler(__mouseMove, True)
+                self.ButtonAdapter = Mengine.addMouseButtonHandler(__mouseClick, True, isSkip, cb)
             pass
 
         def __removeHandlers():

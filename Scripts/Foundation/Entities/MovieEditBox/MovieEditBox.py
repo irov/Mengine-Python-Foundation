@@ -251,8 +251,7 @@ class MovieEditBox(BaseEntity):
 
         focus_movie.getEntity().getSocket("socket").setEventListener(onHandleMouseButtonEvent=self._onMouseButtonEventFocus)
 
-        self._mouse_move_handler = Mengine.addMouseMoveHandler(self.on_mouse_move)
-        Mengine.enableGlobalHandler(self._mouse_move_handler, False)
+        self._mouse_move_handler = Mengine.addMouseMoveHandler(self.on_mouse_move, False)
 
         # set vocabluary
 
@@ -379,8 +378,8 @@ class MovieEditBox(BaseEntity):
     def _onActivate(self):
         super(MovieEditBox, self)._onActivate()
 
-        self.KeyHandlerID = Mengine.addKeyHandler(self.__onGlobalHandleKeyEvent)
-        self.TextHandlerID = Mengine.addTextHandler(self.__onGlobalHandleTextEvent)
+        self.KeyHandlerID = Mengine.addKeyHandler(self.__onGlobalHandleKeyEvent, True)
+        self.TextHandlerID = Mengine.addTextHandler(self.__onGlobalHandleTextEvent, True)
 
         # self.updateCarriage()
 

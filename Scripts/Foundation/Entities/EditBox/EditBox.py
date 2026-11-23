@@ -123,8 +123,8 @@ class EditBox(BaseEntity):
     def _onActivate(self):
         super(EditBox, self)._onActivate()
 
-        self.KeyHandlerID = Mengine.addKeyHandler(self.__onGlobalHandleKeyEvent)
-        self.TextHandlerID = Mengine.addTextHandler(self.__onGlobalHandleTextEvent)
+        self.KeyHandlerID = Mengine.addKeyHandler(self.__onGlobalHandleKeyEvent, True)
+        self.TextHandlerID = Mengine.addTextHandler(self.__onGlobalHandleTextEvent, True)
 
         self.updateCarriage()
 

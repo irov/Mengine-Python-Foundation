@@ -10,7 +10,7 @@ class TaskMouseMove(Task):
     def _onRun(self):
         super(TaskMouseMove, self)._onRun()
 
-        self.onMouseMoveID = Mengine.addMouseMoveHandler(self._onMouseMove)
+        self.onMouseMoveID = Mengine.addMouseMoveHandler(self._onMouseMove, True)
 
         return False
         pass

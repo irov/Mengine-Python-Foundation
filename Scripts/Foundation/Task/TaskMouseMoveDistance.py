@@ -17,7 +17,7 @@ class TaskMouseMoveDistance(Task):
         self.startX = arrowPosition.x
         self.startY = arrowPosition.y
 
-        self.onMouseMoveID = Mengine.addMouseMoveHandler(self._onMouseMove)
+        self.onMouseMoveID = Mengine.addMouseMoveHandler(self._onMouseMove, True)
 
         return False
         pass

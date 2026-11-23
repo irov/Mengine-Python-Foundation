@@ -9,7 +9,7 @@ class TaskMouseUse(Task):
         pass
 
     def _onRun(self):
-        self.GlobalHandleAdapter = Mengine.addMouseButtonHandler(self.__onGlobalHandleMouseButtonEvent)
+        self.GlobalHandleAdapter = Mengine.addMouseButtonHandler(self.__onGlobalHandleMouseButtonEvent, True)
 
         return False
         pass

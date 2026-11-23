@@ -162,8 +162,7 @@ class Movie2Scrollbar(BaseScopeEntity):
         return None
 
     def _onScopeActivate(self, source):
-        self._mouse_handler = Mengine.addMouseMoveHandler(self._on_mouse_move)
-        Mengine.enableGlobalHandler(self._mouse_handler, False)
+        self._mouse_handler = Mengine.addMouseMoveHandler(self._on_mouse_move, False)
 
         # self._slider_box = self._slider.getSocket('socket').getBoundingBox()
         # self._bar_box = self._bar.getSocket('socket').getBoundingBox()

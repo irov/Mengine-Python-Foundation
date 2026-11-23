@@ -255,8 +255,7 @@ class Movie2EditBox(BaseEntity):
 
         focus_movie.getEntity().getSocket("socket").setEventListener(onHandleMouseButtonEvent=self.__onMouseButtonEventFocus)
 
-        self._mouse_move_handler = Mengine.addMouseMoveHandler(self.on_mouse_move)
-        Mengine.enableGlobalHandler(self._mouse_move_handler, False)
+        self._mouse_move_handler = Mengine.addMouseMoveHandler(self.on_mouse_move, False)
 
         text_field = focus_movie.getEntity().getMovieText(self.object.getText_ID())
         self.startPos = text_field.getLocalPosition()
@@ -367,8 +366,8 @@ class Movie2EditBox(BaseEntity):
     def _onActivate(self):
         super(Movie2EditBox, self)._onActivate()
 
-        self.KeyHandlerID = Mengine.addKeyHandler(self.__onGlobalHandleKeyEvent)
-        self.TextHandlerID = Mengine.addTextHandler(self.__onGlobalHandleTextEvent)
+        self.KeyHandlerID = Mengine.addKeyHandler(self.__onGlobalHandleKeyEvent, True)
+        self.TextHandlerID = Mengine.addTextHandler(self.__onGlobalHandleTextEvent, True)
 
         Mengine.showKeyboard()
 

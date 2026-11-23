@@ -25,7 +25,7 @@ class CheckBox(BaseEntity):
         self.hotspot.enable()
 
         if self.KeyTag is not None:
-            self.KeyHandlerID = Mengine.addKeyHandler(self.__onKeyEvent)
+            self.KeyHandlerID = Mengine.addKeyHandler(self.__onKeyEvent, True)
             pass
         pass
 

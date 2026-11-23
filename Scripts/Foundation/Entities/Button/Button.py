@@ -196,7 +196,7 @@ class Button(Interaction):
 
         self.text.enable()
 
-        self.MouseButtonHandlerID = Mengine.addMouseButtonHandler(self.__onGlobalHandleMouseButtonEvent)
+        self.MouseButtonHandlerID = Mengine.addMouseButtonHandler(self.__onGlobalHandleMouseButtonEvent, True)
         pass
 
     def _onDeactivate(self):

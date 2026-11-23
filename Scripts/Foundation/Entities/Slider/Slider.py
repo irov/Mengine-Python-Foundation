@@ -37,11 +37,8 @@ class Slider(BaseEntity):
 
         self.hotspot.setEventListener(onHandleMouseButtonEvent=self._onMouseButtonEvent)
 
-        self.MouseButtonHandlerID = Mengine.addMouseButtonHandler(self.__onGlobalMouseButtonEvent)
-        self.MouseMoveHandlerID = Mengine.addMouseMoveHandler(self.__onGlobalMouseMove)
-
-        Mengine.enableGlobalHandler(self.MouseButtonHandlerID, False)
-        Mengine.enableGlobalHandler(self.MouseMoveHandlerID, False)
+        self.MouseButtonHandlerID = Mengine.addMouseButtonHandler(self.__onGlobalMouseButtonEvent, False)
+        self.MouseMoveHandlerID = Mengine.addMouseMoveHandler(self.__onGlobalMouseMove, False)
         pass
 
     def _onDeactivate(self):
