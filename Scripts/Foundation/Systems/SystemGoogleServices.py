@@ -660,6 +660,7 @@ class SystemGoogleServices(SystemAndroid):
             return
 
         Notification.notify(Notificator.onPayCancelled, product_id)
+        Notification.notify(Notificator.onPayFailed, product_id)
         Notification.notify(Notificator.onPayComplete, product_id)
 
     @staticmethod
