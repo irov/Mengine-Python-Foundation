@@ -1,4 +1,5 @@
 from Foundation.System import System
+from Foundation.Systems.SystemMonetization import SystemMonetization
 from Foundation.Utils import SimpleLogger
 from Foundation.Providers.RateAppProvider import RateAppProvider
 from Foundation.Providers.PaymentProvider import PaymentProvider
@@ -366,7 +367,14 @@ class SystemiOSServices(System):
             Trace.log("System", 0, "Product with id {} not found in responded products {}!!!".format(product_id, list(SystemiOSServices._products.iterkeys())))
             return
 
-        Mengine.iOSStoreInAppPurchasePurchaseProduct(product)
+        account_token = SystemMonetization.getPurchaseAccountToken(product_id)
+        if account_token:
+            initiated = Mengine.iOSStoreInAppPurchasePurchaseProductForAccount(product, account_token)
+        else:
+            initiated = Mengine.iOSStoreInAppPurchasePurchaseProduct(product)
+        if initiated is False:
+            Notification.notify(Notificator.onPayFailed, product_id)
+            Notification.notify(Notificator.onPayComplete, product_id)
 
     # callbacks
 
@@ -437,7 +445,8 @@ class SystemiOSServices(System):
         if SystemiOSServices._beginTransaction(transaction_id, transaction) is False:
             return
 
-        SystemiOSServices._finishPaymentTransaction(product_id, transaction_id)
+        account_token = transaction.getAccountToken()
+        SystemiOSServices._finishPaymentTransaction(product_id, transaction_id, account_token)
 
     @staticmethod
     def _cbPaymentFailed(transaction):
@@ -545,7 +554,7 @@ class SystemiOSServices(System):
         Notification.notify(Notificator.onPayComplete, product_id)
 
     @staticmethod
-    def _finishPaymentTransaction(product_id, transaction_id):
+    def _finishPaymentTransaction(product_id, transaction_id, account_token):
         successful_holder = Holder(False)
 
         def _filter(rewarded_product_id, rewarded_transaction_id, successful):
@@ -573,7 +582,7 @@ class SystemiOSServices(System):
         with TaskManager.createTaskChain(Global=True) as tc:
             with tc.addParallelTask(2) as (reward, complete):
                 reward.addListener(Notificator.onPayRewardResult, Filter=_filter)
-                complete.addNotify(Notificator.onPaySuccess, product_id, transaction_id)
+                complete.addFunction(SystemMonetization.deliverStorePurchase, product_id, transaction_id, account_token)
 
             tc.addFunction(_complete)
 

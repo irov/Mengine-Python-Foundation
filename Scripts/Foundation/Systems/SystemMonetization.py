@@ -163,6 +163,29 @@ class SystemMonetization(System):
         SystemMonetization._purchase_delivery_enabled = enabled
 
     @staticmethod
+    def getCurrentAccountPurchaseToken():
+        if Mengine.hasCurrentAccount() is False or Mengine.isCurrentDefaultAccount() is True:
+            return ""
+
+        account_id = Mengine.getCurrentAccountName()
+        return Mengine.getAccountPurchaseToken(account_id)
+
+    @staticmethod
+    def getPurchaseAccountToken(prod_id):
+        if SystemMonetization._purchase_delivery_enabled is False:
+            return ""
+
+        account_token = SystemMonetization.getCurrentAccountPurchaseToken()
+        if not account_token:
+            return ""
+
+        product = MonetizationManager.getProductInfo(prod_id)
+        if product is None or product.isConsumable() is False:
+            return ""
+
+        return account_token
+
+    @staticmethod
     def deliverStorePurchase(prod_id, transaction_id, account_token=None):
         if not account_token or SystemMonetization._purchase_delivery_enabled is False:
             Notification.notify(Notificator.onPaySuccess, prod_id, transaction_id)

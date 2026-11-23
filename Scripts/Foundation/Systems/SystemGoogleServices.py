@@ -358,12 +358,14 @@ class SystemGoogleServices(SystemAndroid):
     @staticmethod
     def buy(product_id):
         _Log("[Billing] buy {!r}".format(product_id))
-        Mengine.androidMethod(GOOGLE_PLAY_BILLING_PLUGIN, "buyInApp", product_id)
+        account_token = SystemMonetization.getPurchaseAccountToken(product_id)
+        Mengine.androidMethod(GOOGLE_PLAY_BILLING_PLUGIN, "buyInApp", product_id, account_token)
 
     @staticmethod
     def restorePurchases():
         _Log("[Billing] restore purchases...")
-        Mengine.androidMethod(GOOGLE_PLAY_BILLING_PLUGIN, "restorePurchases")
+        account_token = SystemMonetization.getCurrentAccountPurchaseToken()
+        Mengine.androidMethod(GOOGLE_PLAY_BILLING_PLUGIN, "restorePurchases", account_token)
 
     @staticmethod
     def isOwnedInAppProduct(product_id):
@@ -441,12 +443,7 @@ class SystemGoogleServices(SystemAndroid):
             Notification.notify(Notificator.onPayPending, prod_id)
 
     @staticmethod
-    def __cbBillingPurchaseDeliver(products, transaction_id, account_token, cb=None):
-        if cb is None:
-            # Older engines pass the callback as the third argument.
-            cb = account_token
-            account_token = None
-
+    def __cbBillingPurchaseDeliver(products, transaction_id, account_token, cb):
         products = [prod_id for prod_id in products if prod_id is not None]
 
         if len(products) == 0:
