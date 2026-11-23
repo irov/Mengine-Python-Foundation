@@ -1237,6 +1237,14 @@ class SystemMonetization(System):
         return False
 
     @staticmethod
+    def getPendingPurchaseAccount(prod_id, transaction_id):
+        for purchase in SystemMonetization._pending_account_purchases:
+            if purchase["product"] == prod_id and purchase["transaction"] == transaction_id:
+                return purchase["account"]
+
+        return None
+
+    @staticmethod
     def _deliverPendingPurchase(purchase):
         """Return None to keep waiting, or the final boolean result for the store."""
         try:
@@ -1319,19 +1327,22 @@ class SystemMonetization(System):
             SystemMonetization._cancelPendingPurchaseTimer()
             return
 
-        if Mengine.hasCurrentAccount() is True and Mengine.isCurrentDefaultAccount() is False:
-            account_id = Mengine.getCurrentAccountName()
-            needs_retry = False
+        if Mengine.hasCurrentAccount() is False or Mengine.isCurrentDefaultAccount() is True:
+            SystemMonetization._cancelPendingPurchaseTimer()
+            return
 
-            for purchase in pending:
-                purchase_account_id = purchase["account"]
-                if purchase_account_id is None or purchase_account_id == account_id:
-                    needs_retry = True
-                    break
+        account_id = Mengine.getCurrentAccountName()
+        needs_retry = False
 
-            if needs_retry is False:
-                SystemMonetization._cancelPendingPurchaseTimer()
-                return
+        for purchase in pending:
+            purchase_account_id = purchase["account"]
+            if purchase_account_id is None or purchase_account_id == account_id:
+                needs_retry = True
+                break
+
+        if needs_retry is False:
+            SystemMonetization._cancelPendingPurchaseTimer()
+            return
 
         if SystemMonetization._pending_purchase_timer is None:
             # Poll only while deliveries are pending; systems can become ready after session load or on a new profile.
@@ -1355,6 +1366,20 @@ class SystemMonetization(System):
         SystemMonetization._pending_purchase_timer = None
         if timer_id is not None:
             Mengine.scheduleGlobalRemove(timer_id)
+
+    @staticmethod
+    def cancelPendingRestorePurchases(account_id, transactions):
+        pending = SystemMonetization._pending_account_purchases
+        for purchase in pending[:]:
+            if purchase["restore"] is False or purchase["account"] != account_id:
+                continue
+
+            if transactions.get(purchase["transaction"]) != purchase["product"]:
+                continue
+
+            pending.remove(purchase)
+
+        SystemMonetization._schedulePendingPurchases()
 
     @staticmethod
     def _clearPendingPurchases():

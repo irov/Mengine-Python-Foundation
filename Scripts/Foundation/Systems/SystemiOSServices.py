@@ -7,13 +7,12 @@ from Foundation.Providers.ProductsProvider import ProductsProvider
 from Foundation.Providers.AchievementsProvider import AchievementsProvider
 from Foundation.Providers.ConsentProvider import ConsentProvider
 from Foundation.Providers.LeaderboardProvider import LeaderboardProvider
-from Foundation.TaskManager import TaskManager
 
 _Log = SimpleLogger("SystemiOSServices", option="ios")
 
 PLUGIN_GAME_CENTER = "iOSGameCenterPlugin"
 PLUGIN_STORE_REVIEW = "iOSStoreReviewPlugin"
-PLUGIN_IN_APP_PURCHASE = "iOSStoreInAppPurchasePlugin"
+PLUGIN_STORE_KIT = "iOSStoreKitPlugin"
 PLUGIN_USER_MESSAGING_PLATFORM = "iOSUserMessagingPlatformPlugin"
 
 class SystemiOSServices(System):
@@ -26,27 +25,28 @@ class SystemiOSServices(System):
     b_plugins = {
         PLUGIN_GAME_CENTER: Mengine.isAvailablePlugin(PLUGIN_GAME_CENTER),
         PLUGIN_STORE_REVIEW: Mengine.isAvailablePlugin(PLUGIN_STORE_REVIEW),
-        PLUGIN_IN_APP_PURCHASE: Mengine.isAvailablePlugin(PLUGIN_IN_APP_PURCHASE),
+        PLUGIN_STORE_KIT: Mengine.isAvailablePlugin(PLUGIN_STORE_KIT),
         PLUGIN_USER_MESSAGING_PLATFORM: Mengine.isAvailablePlugin(PLUGIN_USER_MESSAGING_PLATFORM)
     }
 
     _GameCenter_authenticated = False
     _GameCenter_synchronized = False
     _GameCenter_provider_status = False
-    _InAppPurchase_provider_status = False
+    _StoreKit_provider_status = False
 
-    _products = {}
     EVENT_PRODUCTS_RESPONDED = Event("iOSInAppPurchaseProductsResponded")
-    _restore_in_progress = False
-    _restore_queue_finished = False
+    _restore_account_id = None
+    _restore_pending_transactions = None
+    _restore_claimed_transactions = set()
     _restore_failed = False
-    _restore_pending_transactions = 0
     _subscription_callbacks = {}
     _processing_transactions = {}
 
     def _onInitialize(self):
-        if self.b_plugins[PLUGIN_IN_APP_PURCHASE] is True:
-            self.setInAppPurchaseProvider()
+        if self.b_plugins[PLUGIN_STORE_KIT] is True:
+            self.addObserver(Notificator.onPayRewardResult, self._cbPayRewardResult)
+            self.addObserver(Notificator.onUnselectAccount, self._cbRestoreAccountUnselect)
+            self.setStoreKitProvider()
 
         if self.b_plugins[PLUGIN_STORE_REVIEW] is True:
             RateAppProvider.setProvider("iOS", dict(rateApp=self.rateApp))
@@ -78,16 +78,10 @@ class SystemiOSServices(System):
     def _onFinalize(self):
         self.__remDevToDebug()
 
-        SystemiOSServices._restore_in_progress = False
-        SystemiOSServices._restore_queue_finished = False
-        SystemiOSServices._restore_failed = False
-        SystemiOSServices._restore_pending_transactions = 0
-        SystemiOSServices._processing_transactions = {}
-
         if SystemiOSServices._GameCenter_provider_status is True:
             self.removeGameCenterConnectProvider()
-        if SystemiOSServices._InAppPurchase_provider_status is True:
-            self.removeInAppPurchaseProvider()
+        if SystemiOSServices._StoreKit_provider_status is True:
+            self.removeStoreKitProvider()
 
     # --- AppleGameCenter - connection ---------------------------------------------------------------------------------
 
@@ -248,26 +242,27 @@ class SystemiOSServices(System):
     @staticmethod
     def canUserMakePurchases():
         """ returns True if user could do purchases (not a child) or False, if not """
-        status = Mengine.iOSStoreInAppPurchaseCanMakePayments()
-        _Log("[InAppPurchase] Can user make purchases? {}".format(status), optional=True)
+        status = Mengine.iOSStoreKitCanMakePayments()
+        _Log("[StoreKit] Can user make purchases? {}".format(status), optional=True)
         return status
 
     @staticmethod
-    def setInAppPurchaseProvider():
-        """ setup payment callbacks """
-        _Log("[InAppPurchase] set provider...", optional=True)
-        payment_callbacks = {
-            "onPaymentQueueUpdatedTransactionPurchasing": SystemiOSServices._cbPaymentPurchasing,
-            "onPaymentQueueUpdatedTransactionPurchased": SystemiOSServices._cbPaymentPurchased,
-            "onPaymentQueueUpdatedTransactionFailed": SystemiOSServices._cbPaymentFailed,
-            "onPaymentQueueUpdatedTransactionRestored": SystemiOSServices._cbPaymentRestored,
-            "onPaymentQueueUpdatedTransactionDeferred": SystemiOSServices._cbPaymentDeferred,
-            "onPaymentQueueRestoreCompletedTransactionsFinished": SystemiOSServices._cbRestoreFinished,
-            "onPaymentQueueRestoreCompletedTransactionsFailed": SystemiOSServices._cbRestoreFailed,
-            "onSubscriptionStatus": SystemiOSServices._cbSubscriptionStatus,
-            "onProductEntitlementChanged": SystemiOSServices._cbProductEntitlementChanged,
+    def setStoreKitProvider():
+        """ setup StoreKit callbacks """
+        _Log("[StoreKit] set provider...", optional=True)
+        callbacks = {
+            "oniOSStoreKitProductsResponse": SystemiOSServices._cbProductsResponse,
+            "oniOSStoreKitProductsFailed": SystemiOSServices._cbProductsFailed,
+            "oniOSStoreKitTransaction": SystemiOSServices._cbTransaction,
+            "oniOSStoreKitTransactionFinished": SystemiOSServices._cbTransactionFinished,
+            "oniOSStoreKitRestoreResult": SystemiOSServices._cbRestoreResult,
+            "oniOSStoreKitPurchaseCancelled": SystemiOSServices._cbPurchaseCancelled,
+            "oniOSStoreKitPurchasePending": SystemiOSServices._cbPurchasePending,
+            "oniOSStoreKitPurchaseFailed": SystemiOSServices._cbPurchaseFailed,
+            "oniOSStoreKitEntitlementChanged": SystemiOSServices._cbEntitlementChanged,
+            "oniOSStoreKitSubscriptionStatus": SystemiOSServices._cbSubscriptionStatus,
         }
-        Mengine.iOSStoreInAppPurchaseSetPaymentTransactionProvider(payment_callbacks)
+        Mengine.iOSStoreKitSetProvider(callbacks)
 
         payment_provider = dict(
             pay=SystemiOSServices.pay,
@@ -278,44 +273,54 @@ class SystemiOSServices(System):
         )
         PaymentProvider.setProvider("iOS", payment_provider)
 
-        _Log("[InAppPurchase] AppleStoreInAppPurchase is ready", optional=True)
-        consumableIds, nonconsumableIds = ProductsProvider.getQueryProductIds()
-        SystemiOSServices.requestProducts(consumableIds, nonconsumableIds)
+        _Log("[StoreKit] provider is ready", optional=True)
+        consumable_ids, non_consumable_ids = ProductsProvider.getQueryProductIds()
+        SystemiOSServices.requestProducts(consumable_ids, non_consumable_ids)
 
-        SystemiOSServices._InAppPurchase_provider_status = True
-
-    @staticmethod
-    def removeInAppPurchaseProvider():
-        """ finish InAppPurchase callbacks provider """
-        _Log("[InAppPurchase] remove provider...", optional=True)
-        Mengine.iOSStoreInAppPurchaseRemovePaymentTransactionProvider()
-        SystemiOSServices._subscription_callbacks = {}
-        SystemiOSServices._InAppPurchase_provider_status = False
+        SystemiOSServices._StoreKit_provider_status = True
 
     @staticmethod
-    def requestProducts(consumableIds, nonconsumableIds):
-        _Log("[InAppPurchase] request product details for consumable: {} nonconsumable: {}".format(consumableIds, nonconsumableIds), optional=True)
-        Mengine.iOSStoreInAppPurchaseRequestProducts(consumableIds, nonconsumableIds, {
-            "onProductResponse": SystemiOSServices._cbProductResponse,
-            "onProductFinish": SystemiOSServices._cbProductFinish,
-            "onProductFail": SystemiOSServices._cbProductFail,
-        })
+    def removeStoreKitProvider():
+        _Log("[StoreKit] remove provider...", optional=True)
+        Mengine.iOSStoreKitRemoveProvider()
+
+        if PaymentProvider.getName() == "iOS":
+            PaymentProvider.removeProvider()
+
+        SystemiOSServices._restore_account_id = None
+        SystemiOSServices._restore_pending_transactions = None
+        SystemiOSServices._restore_claimed_transactions.clear()
+        SystemiOSServices._restore_failed = False
+        SystemiOSServices._processing_transactions.clear()
+        SystemiOSServices._subscription_callbacks.clear()
+        SystemiOSServices._StoreKit_provider_status = False
+
+    @staticmethod
+    def requestProducts(consumable_ids, non_consumable_ids):
+        _Log("[StoreKit] request products: {} {}".format(consumable_ids, non_consumable_ids), optional=True)
+        Mengine.iOSStoreKitRequestProducts(consumable_ids, non_consumable_ids)
+
+    @staticmethod
+    def _getRestoreAccountId():
+        if Mengine.hasCurrentAccount() is False or Mengine.isCurrentDefaultAccount() is True:
+            return None
+
+        return Mengine.getCurrentAccountName()
 
     @staticmethod
     def restorePurchases():
-        """ returns list of purchased products via cb _cbPaymentRestored """
-        if SystemiOSServices._restore_in_progress is True:
-            _Log("[InAppPurchase] restore purchases already in progress", optional=True)
-
+        if SystemiOSServices._restore_account_id is not None:
+            _Log("[StoreKit] restore purchases already in progress", optional=True)
             return False
 
-        _Log("[InAppPurchase] restore purchases...", optional=True)
-        SystemiOSServices._restore_in_progress = True
-        SystemiOSServices._restore_queue_finished = False
-        SystemiOSServices._restore_failed = False
-        SystemiOSServices._restore_pending_transactions = 0
-        Mengine.iOSStoreInAppPurchaseRestoreCompletedTransactions()
+        account_id = SystemiOSServices._getRestoreAccountId()
+        if account_id is None:
+            Notification.notify(Notificator.onRestorePurchasesResult, False)
+            return False
 
+        _Log("[StoreKit] restore purchases...", optional=True)
+        SystemiOSServices._restore_account_id = account_id
+        Mengine.iOSStoreKitRestorePurchases()
         return True
 
     @staticmethod
@@ -324,15 +329,15 @@ class SystemiOSServices(System):
             Check if product with `product_id` is owned by user.
             Returns True if product is owned, False if not.
         """
-        _Log("[InAppPurchase] isOwnedInAppProduct {!r}...".format(product_id), optional=True)
-        return Mengine.iOSStoreInAppPurchaseIsOwnedProduct(product_id)
+        _Log("[StoreKit] isOwnedInAppProduct {!r}...".format(product_id), optional=True)
+        return Mengine.iOSStoreKitIsOwnedProduct(product_id)
 
     @staticmethod
     def querySubscriptionStatus(product_id, callback):
         callbacks = SystemiOSServices._subscription_callbacks.setdefault(product_id, [])
         callbacks.append(callback)
         if len(callbacks) == 1:
-            Mengine.iOSStoreInAppPurchaseQuerySubscriptionStatus(product_id)
+            Mengine.iOSStoreKitQuerySubscriptionStatus(product_id)
         return True
 
     @staticmethod
@@ -342,17 +347,17 @@ class SystemiOSServices(System):
             callback(status)
 
     @staticmethod
-    def _cbProductEntitlementChanged(product_id, owned):
+    def _cbEntitlementChanged(product_id, owned):
         Notification.notify(Notificator.onProductEntitlementChanged, product_id, owned)
 
     @staticmethod
     def openSubscriptionManagement(product_id):
-        opened = Mengine.openUrlInDefaultBrowser("https://apps.apple.com/account/subscriptions")
+        opened = Mengine.iOSStoreKitShowManageSubscriptions()
         return opened
 
     @staticmethod
     def pay(product_id):
-        _Log("[InAppPurchase] pay {!r}...".format(product_id), optional=True)
+        _Log("[StoreKit] pay {!r}...".format(product_id), optional=True)
 
         if SystemiOSServices.canUserMakePurchases() is False:
             Notification.notify(Notificator.onPayFailed, product_id)
@@ -360,18 +365,8 @@ class SystemiOSServices(System):
             Trace.log("System", 0, "This user can't use payment (product_id={})".format(product_id))
             return
 
-        product = SystemiOSServices._products.get(product_id)
-        if product is None:
-            Notification.notify(Notificator.onPayFailed, product_id)
-            Notification.notify(Notificator.onPayComplete, product_id)
-            Trace.log("System", 0, "Product with id {} not found in responded products {}!!!".format(product_id, list(SystemiOSServices._products.iterkeys())))
-            return
-
         account_token = SystemMonetization.getPurchaseAccountToken(product_id)
-        if account_token:
-            initiated = Mengine.iOSStoreInAppPurchasePurchaseProductForAccount(product, account_token)
-        else:
-            initiated = Mengine.iOSStoreInAppPurchasePurchaseProduct(product)
+        initiated = Mengine.iOSStoreKitPurchase(product_id, account_token)
         if initiated is False:
             Notification.notify(Notificator.onPayFailed, product_id)
             Notification.notify(Notificator.onPayComplete, product_id)
@@ -379,244 +374,171 @@ class SystemiOSServices(System):
     # callbacks
 
     @staticmethod
-    def _cbProductResponse(request, products):
-        """Publish store prices and retain native products for purchase requests."""
+    def _cbProductsResponse(products):
+        """Publish store prices; StoreKit keeps the native products for purchase requests."""
 
         if len(products) == 0:
-            _Log("[InAppPurchase] (callback) Product Response Empty", err=True, force=True)
+            _Log("[StoreKit] (callback) Products Response Empty", err=True, force=True)
+            SystemiOSServices.EVENT_PRODUCTS_RESPONDED(True)
             return
 
-        _Log("[InAppPurchase] (CALLBACK) Product Response: {}".format([p.getProductIdentifier() for p in products]))
+        _Log("[StoreKit] (callback) Products Response: {}".format([product["productId"] for product in products]))
 
         game_products = {}
 
         for product in products:
-            product_id = product.getProductIdentifier()
-            price = product.getProductPrice()
-            formatted_price = product.getProductPriceFormatted()
-            subscription_period = product.getProductSubscriptionPeriod()
-            description = product.getProductDescription()
-            title = product.getProductTitle()
+            product_id = product["productId"]
 
             params = {
-                "price": price,
-                "formatted_price": formatted_price,
-                "subscription_period": subscription_period,
-                "descr": description,
-                "name": title
+                "price": product["price"],
+                "formatted_price": product["priceFormatted"],
+                "subscription_period": product.get("subscriptionPeriod"),
+                "descr": product["description"],
+                "name": product["title"]
             }
             game_products[product_id] = params
 
-            SystemiOSServices._products[product_id] = product
-
-        currency = products[0].getProductCurrencyCode()
+        currency = products[0]["currencyCode"]
         Notification.notify(Notificator.onProductsUpdate, game_products, currency)
 
-    @staticmethod
-    def _cbProductFinish(request):
-        """ (CALLBACK) Product Response Finish"""
-        _Log("[InAppPurchase] (callback) Product Response Finish")
         SystemiOSServices.EVENT_PRODUCTS_RESPONDED(True)
 
     @staticmethod
-    def _cbProductFail(request):
-        """ (CALLBACK) Product Response Fail"""
-        _Log("[InAppPurchase] (callback) Product Response Fail", err=True)
+    def _cbProductsFailed():
+        _Log("[StoreKit] (callback) Products Request Failed", err=True)
         SystemiOSServices.EVENT_PRODUCTS_RESPONDED(False)
 
     @staticmethod
-    def _cbPaymentPurchasing(transaction):
-        """ (CALLBACK onPaymentQueueUpdatedTransactionPurchasing) start purchase process """
-        product_id = transaction.getProductIdentifier()
-        _Log("[InAppPurchase] (callback) Payment Purchasing start {}".format(product_id))
-
-    @staticmethod
-    def _cbPaymentPurchased(transaction):
-        """ (CALLBACK onPaymentQueueUpdatedTransactionPurchased) payment complete """
-        product_id = transaction.getProductIdentifier()
-        transaction_id = transaction.getTransactionIdentifier()
-
-        if transaction_id is None:
-            message = "StoreKit returned purchase without transaction identifier for {!r}".format(product_id)
-            raise RuntimeError(message)
-
-        _Log("[InAppPurchase] (callback) Payment Purchased (success) {}".format(product_id))
-
-        if SystemiOSServices._beginTransaction(transaction_id, transaction) is False:
+    def _cbTransaction(transaction):
+        product_id = transaction["productId"]
+        transaction_id = transaction["transactionId"]
+        processing = SystemiOSServices._processing_transactions
+        if transaction_id in processing:
             return
 
-        account_token = transaction.getAccountToken()
-        SystemiOSServices._finishPaymentTransaction(product_id, transaction_id, account_token)
-
-    @staticmethod
-    def _cbPaymentFailed(transaction):
-        """ (CALLBACK onPaymentQueueUpdatedTransactionFailed) payment failed """
-        product_id = transaction.getProductIdentifier()
-        _Log("[InAppPurchase] (callback) Payment purchase Failed {}".format(product_id))
-
-        if transaction.isCancelled() is True:
-            Notification.notify(Notificator.onPayCancelled, product_id)
-        # Keep legacy payment listeners informed; newer clients retain the
-        # more specific cancellation result before the completion event.
-        Notification.notify(Notificator.onPayFailed, product_id)
-        Notification.notify(Notificator.onPayComplete, product_id)
-        transaction.finish()
-
-    @staticmethod
-    def _cbPaymentRestored(transaction):
-        """ (CALLBACK onPaymentQueueUpdatedTransactionRestored) purchased product """
-        product_id = transaction.getProductIdentifier()
-        transaction_id = transaction.getTransactionIdentifier()
-
-        if transaction_id is None:
-            message = "StoreKit returned restore without transaction identifier for {!r}".format(product_id)
-            raise RuntimeError(message)
-
-        _Log("[InAppPurchase] (callback) Product Restored {}".format(product_id))
-
-        if SystemiOSServices._beginTransaction(transaction_id, transaction) is False:
+        restoring = SystemiOSServices._restore_pending_transactions
+        if restoring is not None and transaction_id in restoring:
+            SystemiOSServices._restore_claimed_transactions.add(transaction_id)
             return
 
-        if SystemiOSServices._restore_in_progress is True:
-            SystemiOSServices._restore_pending_transactions += 1
-
-        SystemiOSServices._finishProductRestoreTransaction(product_id, transaction_id)
-
-    @staticmethod
-    def _cbRestoreFinished():
-        _Log("[InAppPurchase] (callback) Restore transactions queue finished")
-        SystemiOSServices._restore_queue_finished = True
-        SystemiOSServices._tryCompleteRestore()
+        _Log("[StoreKit] transaction {} product {}".format(transaction_id, product_id))
+        processing[transaction_id] = product_id
+        SystemMonetization.deliverStorePurchase(product_id, transaction_id, transaction.get("accountToken"))
 
     @staticmethod
-    def _cbRestoreFailed():
-        _Log("[InAppPurchase] (callback) Restore transactions queue failed", err=True, force=True)
-        SystemiOSServices._restore_failed = True
-        SystemiOSServices._restore_queue_finished = True
-        SystemiOSServices._tryCompleteRestore()
+    def _cbTransactionFinished(product_id, transaction_id):
+        Notification.notify(Notificator.onPayFinalized, product_id, transaction_id)
 
     @staticmethod
-    def _tryCompleteRestore():
-        if SystemiOSServices._restore_in_progress is False:
-            return
-        if SystemiOSServices._restore_queue_finished is False:
-            return
-        if SystemiOSServices._restore_pending_transactions != 0:
+    def _cbRestoreResult(transactions, successful):
+        account_id = SystemiOSServices._restore_account_id
+        if account_id is None or SystemiOSServices._restore_pending_transactions is not None:
             return
 
-        successful = SystemiOSServices._restore_failed is False
-        SystemiOSServices._restore_in_progress = False
+        if SystemiOSServices._getRestoreAccountId() != account_id:
+            SystemiOSServices._completeRestore(False)
+            return
+
+        restoring = {}
+        for transaction in transactions:
+            transaction_id = transaction["transactionId"]
+            product_id = transaction["productId"]
+            purchase_account_id = SystemMonetization.getPendingPurchaseAccount(product_id, transaction_id)
+            if purchase_account_id is not None and purchase_account_id != account_id:
+                _Log("[StoreKit] product {!r} is awaiting delivery in another profile".format(product_id))
+                successful = False
+                continue
+
+            restoring[transaction_id] = product_id
+
+        if not restoring:
+            SystemiOSServices._completeRestore(successful)
+            return
+
+        SystemiOSServices._restore_failed = successful is False
+        SystemiOSServices._restore_pending_transactions = restoring
+
+        for transaction_id, product_id in restoring.items():
+            if SystemiOSServices._restore_pending_transactions is not restoring:
+                return
+            if transaction_id not in restoring or transaction_id in SystemiOSServices._processing_transactions:
+                continue
+
+            Notification.notify(Notificator.onProductAlreadyOwned, product_id, transaction_id)
+
+    @staticmethod
+    def _cbRestoreAccountUnselect(account_id):
+        if account_id != SystemiOSServices._restore_account_id:
+            return False
+
+        restoring = SystemiOSServices._restore_pending_transactions
+        if restoring is None:
+            return False
+
+        SystemMonetization.cancelPendingRestorePurchases(account_id, restoring)
+
+        for transaction_id in SystemiOSServices._restore_claimed_transactions:
+            Mengine.iOSStoreKitCompleteTransactionDelivery(transaction_id, False)
+
+        SystemiOSServices._completeRestore(False)
+        return False
+
+    @staticmethod
+    def _completeRestore(successful):
+        SystemiOSServices._restore_account_id = None
+        SystemiOSServices._restore_pending_transactions = None
+        SystemiOSServices._restore_claimed_transactions.clear()
+        SystemiOSServices._restore_failed = False
         Notification.notify(Notificator.onRestorePurchasesResult, successful)
 
     @staticmethod
-    def _completeRestoreTransaction(successful):
-        if SystemiOSServices._restore_in_progress is False:
-            return
-
-        if successful is False:
-            SystemiOSServices._restore_failed = True
-
-        SystemiOSServices._restore_pending_transactions -= 1
-        SystemiOSServices._tryCompleteRestore()
+    def _cbPurchaseCancelled(product_id):
+        _Log("[StoreKit] (callback) Purchase Cancelled {}".format(product_id))
+        Notification.notify(Notificator.onPayCancelled, product_id)
+        Notification.notify(Notificator.onPayFailed, product_id)
+        Notification.notify(Notificator.onPayComplete, product_id)
 
     @staticmethod
-    def _beginTransaction(transaction_id, transaction):
-        transactions = SystemiOSServices._processing_transactions.get(transaction_id)
-
-        if transactions is not None:
-            transactions.append(transaction)
-
-            return False
-
-        SystemiOSServices._processing_transactions[transaction_id] = [transaction]
-
-        return True
-
-    @staticmethod
-    def _finishTransactions(transaction_id):
-        transactions = SystemiOSServices._processing_transactions.pop(transaction_id, [])
-
-        for transaction in transactions:
-            transaction.finish()
-            product_id = transaction.getProductIdentifier()
-            Notification.notify(Notificator.onPayFinalized, product_id, transaction_id)
-
-    @staticmethod
-    def _releaseTransactions(transaction_id):
-        SystemiOSServices._processing_transactions.pop(transaction_id, None)
-
-    @staticmethod
-    def _cbPaymentDeferred(transaction):
-        """ (CALLBACK onPaymentQueueUpdatedTransactionDeferred) something went wrong during purchase """
-        product_id = transaction.getProductIdentifier()
-        _Log("[InAppPurchase] (callback) Payment Deferred {}".format(product_id))
+    def _cbPurchasePending(product_id):
+        _Log("[StoreKit] (callback) Purchase Pending {}".format(product_id))
         Notification.notify(Notificator.onPayPending, product_id)
         Notification.notify(Notificator.onPayComplete, product_id)
 
     @staticmethod
-    def _finishPaymentTransaction(product_id, transaction_id, account_token):
-        successful_holder = Holder(False)
-
-        def _filter(rewarded_product_id, rewarded_transaction_id, successful):
-            if rewarded_product_id != product_id:
-                return False
-
-            if rewarded_transaction_id != transaction_id:
-                return False
-
-            successful_holder.set(successful)
-
-            return True
-
-        def _complete():
-            if successful_holder.get() is False:
-                SystemiOSServices._releaseTransactions(transaction_id)
-                Notification.notify(Notificator.onPayFailed, product_id)
-                Notification.notify(Notificator.onPayComplete, product_id)
-
-                return
-
-            SystemiOSServices._finishTransactions(transaction_id)
-            Notification.notify(Notificator.onPayComplete, product_id)
-
-        with TaskManager.createTaskChain(Global=True) as tc:
-            with tc.addParallelTask(2) as (reward, complete):
-                reward.addListener(Notificator.onPayRewardResult, Filter=_filter)
-                complete.addFunction(SystemMonetization.deliverStorePurchase, product_id, transaction_id, account_token)
-
-            tc.addFunction(_complete)
+    def _cbPurchaseFailed(product_id):
+        _Log("[StoreKit] (callback) Purchase Failed {}".format(product_id), err=True)
+        Notification.notify(Notificator.onPayFailed, product_id)
+        Notification.notify(Notificator.onPayComplete, product_id)
 
     @staticmethod
-    def _finishProductRestoreTransaction(product_id, transaction_id):
-        successful_holder = Holder(False)
+    def _cbPayRewardResult(product_id, transaction_id, successful):
+        processing = SystemiOSServices._processing_transactions
+        restoring = SystemiOSServices._restore_pending_transactions
+        is_payment = transaction_id in processing and processing[transaction_id] == product_id
+        is_restore = restoring is not None and transaction_id in restoring and restoring[transaction_id] == product_id
+        if is_payment is False and is_restore is False:
+            return False
 
-        def _filter(rewarded_product_id, rewarded_transaction_id, successful):
-            if rewarded_product_id != product_id:
-                return False
+        if is_payment is True:
+            del processing[transaction_id]
+        if is_restore is True:
+            del restoring[transaction_id]
+            SystemiOSServices._restore_claimed_transactions.discard(transaction_id)
+            if successful is False:
+                SystemiOSServices._restore_failed = True
 
-            if rewarded_transaction_id != transaction_id:
-                return False
+        Mengine.iOSStoreKitCompleteTransactionDelivery(transaction_id, successful is True)
 
-            successful_holder.set(successful)
+        if successful is not True and is_payment is True:
+            Notification.notify(Notificator.onPayFailed, product_id)
 
-            return True
+        if is_payment is True:
+            Notification.notify(Notificator.onPayComplete, product_id)
 
-        def _complete():
-            successful = successful_holder.get()
+        if is_restore is True and SystemiOSServices._restore_pending_transactions is restoring and not restoring:
+            SystemiOSServices._completeRestore(SystemiOSServices._restore_failed is False)
 
-            if successful is True:
-                SystemiOSServices._finishTransactions(transaction_id)
-            else:
-                SystemiOSServices._releaseTransactions(transaction_id)
-
-            SystemiOSServices._completeRestoreTransaction(successful)
-
-        with TaskManager.createTaskChain(Global=True) as tc:
-            with tc.addParallelTask(2) as (response, request):
-                response.addListener(Notificator.onPayRewardResult, Filter=_filter)
-                request.addNotify(Notificator.onProductAlreadyOwned, product_id, transaction_id)
-
-            tc.addFunction(_complete)
+        return False
 
     # --- DevToDebug ---------------------------------------------------------------------------------------------------
 
@@ -625,7 +547,7 @@ class SystemiOSServices(System):
             return
         if Mengine.hasDevToDebugTab("iOSServices"):
             return
-        if any([self.b_plugins[PLUGIN_GAME_CENTER], self.b_plugins[PLUGIN_STORE_REVIEW], self.b_plugins[PLUGIN_IN_APP_PURCHASE]]) is False:
+        if any([self.b_plugins[PLUGIN_GAME_CENTER], self.b_plugins[PLUGIN_STORE_REVIEW], self.b_plugins[PLUGIN_STORE_KIT]]) is False:
             return
 
         tab = Mengine.addDevToDebugTab("iOSServices")
@@ -649,7 +571,7 @@ class SystemiOSServices(System):
             widgets.append(w_achievement)
 
         # purchases
-        if self.b_plugins[PLUGIN_IN_APP_PURCHASE] is True:
+        if self.b_plugins[PLUGIN_STORE_KIT] is True:
             w_restore = Mengine.createDevToDebugWidgetButton("restore_purchases")
             w_restore.setTitle("Restore Purchases")
             w_restore.setClickEvent(self.restorePurchases)
