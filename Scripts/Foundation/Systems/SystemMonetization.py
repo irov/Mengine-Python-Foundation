@@ -130,12 +130,13 @@ class SystemMonetization(System):
     @classmethod
     def scopePay(cls, source, prod_id, scopeSuccess=None, scopeFail=None, scopeTimeout=None):
         TIMEOUT = 30 * 1000  # ms
+        real_prod_id = MonetizationManager.getProductRealId(prod_id)
 
         def __filter(_id, transaction_id=None):
-            return str(_id) == str(prod_id)
+            return str(_id) == str(real_prod_id)
 
         with source.addParallelTask(2) as (respond, pay):
-            with respond.addRaceTask(3) as (timeout, success, fail):
+            with respond.addRaceTask(4) as (timeout, success, fail, cancel):
                 timeout.addDelay(TIMEOUT)
                 timeout.addFunction(_Log, "[pay] timeout {}ms: {}".format(TIMEOUT, prod_id))
                 if callable(scopeTimeout) is True:
@@ -148,6 +149,8 @@ class SystemMonetization(System):
                 fail.addListener(Notificator.onPayFailed, Filter=__filter)
                 if callable(scopeFail) is True:
                     fail.addScope(scopeFail)
+
+                cancel.addListener(Notificator.onPayCancelled, Filter=__filter)
 
             pay.addFunction(cls.pay, prod_id=prod_id)
 

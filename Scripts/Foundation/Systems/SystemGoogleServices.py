@@ -117,7 +117,7 @@ class SystemGoogleServices(SystemAndroid):
             _setCallback("onGooglePlayBillingPurchasesUpdatedItemNotOwned", SystemGoogleServices.__cbBillingPurchaseError, "ItemNotOwned")
             _setCallback("onGooglePlayBillingPurchasesUpdatedNetworkError", SystemGoogleServices.__cbBillingPurchaseError, "NetworkError")
             _setCallback("onGooglePlayBillingPurchasesUpdatedUnknown", SystemGoogleServices.__cbBillingPurchaseErrorUnknown)
-            _setCallback("onGooglePlayBillingPurchasesUpdatedUserCanceled", SystemGoogleServices.__cbBillingPurchaseError, "UserCanceled")
+            _setCallback("onGooglePlayBillingPurchasesUpdatedUserCanceled", SystemGoogleServices.__cbBillingPurchaseCanceled)
             _setCallback("onGooglePlayBillingPurchasesUpdatedOk", SystemGoogleServices.__cbBillingPurchaseOk)
             # query products & purchases (for restore)
             _setCallback("onGooglePlayBillingReconnected", SystemGoogleServices.__cbBillingConnectionReady)
@@ -657,6 +657,15 @@ class SystemGoogleServices(SystemAndroid):
         _Log("[Billing cb] purchase process error, product {!r}: {}".format(product_id, reason), force=True, err=True)
 
         SystemGoogleServices.handlePurchased([product_id], False)
+
+    @staticmethod
+    def __cbBillingPurchaseCanceled(product_id):
+        _Log("[Billing cb] purchase canceled, product {!r}".format(product_id))
+        if product_id is None:
+            return
+
+        Notification.notify(Notificator.onPayCancelled, product_id)
+        Notification.notify(Notificator.onPayComplete, product_id)
 
     @staticmethod
     def __cbBillingPurchaseErrorUnknown(product_id, response_code):
