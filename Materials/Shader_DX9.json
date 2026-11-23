@@ -143,6 +143,14 @@
             }
         },
         {
+            "Name": "Fragment_RadialGradient",
+            "File": {
+                "Path": "Materials/DX9_Fragment_RadialGradient.txt",
+                "Converter": "text2pso",
+                "Compile": true
+            }
+        },
+        {
             "Name": "Fragment_Blend_Premultiply",
             "File": {
                 "Path": "Materials/DX9_Fragment_Blend_Premultiply.txt",
