@@ -23,6 +23,15 @@ class SystemAndroidOpButton(SystemAndroid):
         self._addAndroidCallback(self.PLUGIN_NAME, "onOpButtonCommand", self.__onCommand)
         self._addAndroidCallback(self.PLUGIN_NAME, "onOpButtonPanelCommand", self.__onPanelCommand)
 
+        self._addAndroidCallback(self.PLUGIN_NAME, "onOpButtonActionReceived", self.__onActionReceived)
+        self._addAndroidCallback(self.PLUGIN_NAME, "onOpButtonSessionConnecting", self.__onSessionConnecting)
+        self._addAndroidCallback(self.PLUGIN_NAME, "onOpButtonSessionWaitingApproval", self.__onSessionWaitingApproval)
+        self._addAndroidCallback(self.PLUGIN_NAME, "onOpButtonSessionStarted", self.__onSessionStarted)
+        self._addAndroidCallback(self.PLUGIN_NAME, "onOpButtonSessionClosed", self.__onSessionClosed)
+        self._addAndroidCallback(self.PLUGIN_NAME, "onOpButtonSessionRejected", self.__onSessionRejected)
+        self._addAndroidCallback(self.PLUGIN_NAME, "onOpButtonSessionAuthFailed", self.__onSessionAuthFailed)
+        self._addAndroidCallback(self.PLUGIN_NAME, "onOpButtonSessionError", self.__onSessionError)
+
         AdminPanelProvider.setProvider(self.PROVIDER_NAME, dict(
             isAvailable=SystemAndroidOpButton.isAvailable,
             addButton=self.addButton,
@@ -85,4 +94,28 @@ class SystemAndroidOpButton(SystemAndroid):
 
         callback, args = command
         callback(*args)
+        pass
+
+    def __onActionReceived(self, action_id, widget_id, action_type):
+        pass
+
+    def __onSessionConnecting(self):
+        pass
+
+    def __onSessionWaitingApproval(self, request_id):
+        pass
+
+    def __onSessionStarted(self):
+        pass
+
+    def __onSessionClosed(self):
+        pass
+
+    def __onSessionRejected(self):
+        pass
+
+    def __onSessionAuthFailed(self):
+        pass
+
+    def __onSessionError(self, message):
         pass
