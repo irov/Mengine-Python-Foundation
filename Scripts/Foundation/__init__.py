@@ -761,6 +761,10 @@ def onInitialize():
 
     def accountSetuper(accountID, isGlobal):
         if isGlobal is True:
+            Mengine.addAccountSettingUnicode(accountID, "Name", u"Global", None)
+            Mengine.addAccountSettingUnicode(accountID, "GameVersion", u"1", None)
+            Mengine.addAccountSettingStrings(accountID, "VersionFiles", [], None)
+            Mengine.addAccountSettingUnicode(accountID, "VersionDate", u"", None)
             return
 
         is_default_account = Mengine.isCurrentDefaultAccount()

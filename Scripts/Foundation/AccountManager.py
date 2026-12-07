@@ -70,11 +70,6 @@ class AccountManager(Manager):
         GlobalAccount = Mengine.createGlobalAccount()
         Mengine.setGlobalAccount(GlobalAccount)
 
-        Mengine.addGlobalSettingUnicode("Name", u"Global", None)
-        Mengine.addGlobalSettingUnicode("GameVersion", u"1", None)
-        Mengine.addGlobalSettingStrings("VersionFiles", [], None)
-        Mengine.addGlobalSettingUnicode("VersionDate", u'', None)
-
         return GlobalAccount
         pass
 
