@@ -131,7 +131,7 @@ class SystemiOSFacebook(System):
             }
 
         if _cb_success is not None:
-            _cb_success(Mengine.encodeJSON(user), "")
+            _cb_success(Mengine.encodeJSON(user, None), "")
 
     def getProfilePictureLink(self, type_parameter="large", _cb_success=None, _cb_error=None):
         callbacks = {

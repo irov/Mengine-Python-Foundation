@@ -84,11 +84,31 @@ class SafeAreaTopLayoutCell(FixedLayoutCell):
             "right": (x + rightEdge, y, width - rightEdge, height),
         }
 
-    def _measure(self):
+    def _getInsetPixels(self):
         pixels = self.getSafeTopPixels()
 
         if pixels <= 0.0:
             return 0.0
 
-        return self.pixelsToLayout(max(pixels, self.minimumPixels))
+        return max(pixels, self.minimumPixels)
+
+    def measureViewport(self, originY, height):
+        """Measure the top inset of a viewport in the default camera's world units."""
+        pixels = self._getInsetPixels()
+        screenHeight = self.getScreenHeight()
+
+        if pixels <= 0.0 or screenHeight <= 0.0:
+            return 0.0
+
+        boundary = self.engine.screenToWorldPoint(None, None, None, (0.5, pixels / screenHeight))
+
+        return max(0.0, min(height, boundary.y - originY))
+
+    def _measure(self):
+        pixels = self._getInsetPixels()
+
+        if pixels <= 0.0:
+            return 0.0
+
+        return self.pixelsToLayout(pixels)
     pass

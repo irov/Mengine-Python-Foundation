@@ -237,6 +237,12 @@
             }
         },
         {
+            "Name": "Fragment_Grayscale",
+            "File": {
+                "Path": "Materials/Metal_Fragment_Grayscale.txt"
+            }
+        },
+        {
             "Name": "Fragment_Legendary",
             "File": {
                 "Path": "Materials/Metal_Fragment_Legendary.txt"

@@ -321,6 +321,12 @@ def onInitialize():
         , "TaskMovie2ButtonEnter"
         , "TaskMovie2ButtonLeave"
 
+        , "TaskSimpleButtonClick"
+        , "TaskSimpleButtonEnter"
+        , "TaskSimpleButtonLeave"
+        , "TaskSimpleButtonRelease"
+        , "TaskSimpleButtonBlockState"
+
         , "TaskSemaphore"
         , 'TaskSemaphoreIncrement'
         , "TaskRefcount"
@@ -546,6 +552,12 @@ def onInitialize():
         , "onMovie2ButtonClick"
         , "onMovie2ButtonClickEnd"
 
+        , "onSimpleButtonMouseEnter"
+        , "onSimpleButtonMouseLeave"
+        , "onSimpleButtonPush"
+        , "onSimpleButtonRelease"
+        , "onSimpleButtonClick"
+
         , "onArrowPreparation"
         , "onArrowActivate"
         , "onArrowDeactivate"
@@ -753,7 +765,7 @@ def onInitialize():
 
         is_default_account = Mengine.isCurrentDefaultAccount()
         Mengine.addCurrentAccountSettingBool("Default", is_default_account, None)
-        Mengine.addCurrentAccountSetting("SelectedLanguage", u"", None)
+        Mengine.addCurrentAccountSettingString("SelectedLanguage", "", None)
 
         def __changeMute(account_id, value):
             Mute = value == "True"
@@ -769,21 +781,21 @@ def onInitialize():
             if value == "True":
                 Mengine.musicSetVolume(0.0)
                 return
-            music_volume_percent = float(Mengine.getCurrentAccountSetting("MusicVolume"))
+            music_volume_percent = Mengine.getCurrentAccountSettingFloat("MusicVolume")
             Mengine.musicSetVolume(music_volume_percent)
 
         def __updateVoiceMute(account_id, value):
             if value == "True":
                 Mengine.voiceSetVolume(0.0)
                 return
-            voice_volume_percent = float(Mengine.getCurrentAccountSetting("VoiceVolume"))
+            voice_volume_percent = Mengine.getCurrentAccountSettingFloat("VoiceVolume")
             Mengine.voiceSetVolume(voice_volume_percent)
 
         def __updateSoundMute(account_id, value):
             if value == "True":
                 Mengine.soundSetVolume(0.0)
                 return
-            sound_volume_percent = float(Mengine.getCurrentAccountSetting("SoundVolume"))
+            sound_volume_percent = Mengine.getCurrentAccountSettingFloat("SoundVolume")
             Mengine.soundSetVolume(sound_volume_percent)
 
         default_music_mute = DefaultManager.getDefaultBool("DefaultMusicMute", False)
@@ -807,9 +819,9 @@ def onInitialize():
         default_voice_volume = DefaultManager.getDefaultFloat("DefaultVoiceVolume", 1.0)
         default_sound_volume = DefaultManager.getDefaultFloat("DefaultSoundVolume", 1.0)
 
-        Mengine.addCurrentAccountSetting("MusicVolume", unicode(default_music_volume), __updateMusicVolume)
-        Mengine.addCurrentAccountSetting("VoiceVolume", unicode(default_voice_volume), __updateVoiceVolume)
-        Mengine.addCurrentAccountSetting("SoundVolume", unicode(default_sound_volume), __updateSoundVolume)
+        Mengine.addCurrentAccountSettingFloat("MusicVolume", default_music_volume, __updateMusicVolume)
+        Mengine.addCurrentAccountSettingFloat("VoiceVolume", default_voice_volume, __updateVoiceVolume)
+        Mengine.addCurrentAccountSettingFloat("SoundVolume", default_sound_volume, __updateSoundVolume)
 
         Mengine.addCurrentAccountSettingBool("MuteVibration", False, None)
 

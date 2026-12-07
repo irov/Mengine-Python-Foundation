@@ -34,7 +34,7 @@ class SystemAutoLanguage(System):
             self.setGameLangAsDevice()
 
         elif self._has_locale_option is False and Mengine.hasCurrentAccountSetting("SelectedLanguage"):
-            locale = str(Mengine.getCurrentAccountSetting("SelectedLanguage"))
+            locale = Mengine.getCurrentAccountSettingString("SelectedLanguage")
             if locale != "":
                 self._setLocale(locale)
 

@@ -222,7 +222,7 @@ class SystemMonetization(System):
 
         receipts = SystemMonetization._loadRewardReceipts()
         finalized = SystemMonetization._loadFinalizedPurchases()
-        purchase_key = Mengine.encodeJSON([product.id, transaction_id]) if transaction_id or product.isConsumable() is False else None
+        purchase_key = Mengine.encodeJSON([product.id, transaction_id], None) if transaction_id or product.isConsumable() is False else None
         receipt = receipts.get(purchase_key)
         if purchase_key in finalized and product.isConsumable() is True:
             return True
@@ -255,7 +255,7 @@ class SystemMonetization(System):
             transaction.removeListValue("delayed", product.id)
         if purchase_key is not None and not complete and not owned and transaction_id:
             receipts[purchase_key] = {"complete": True}
-            encoded_receipts = Mengine.encodeJSON(receipts)
+            encoded_receipts = Mengine.encodeJSON(receipts, None)
             transaction.setValue("purchaseRewards", encoded_receipts)
 
         committed = transaction.commit()
@@ -777,7 +777,7 @@ class SystemMonetization(System):
         product = MonetizationManager.getProductInfo(prod_id)
         if product is None:
             return False
-        key = Mengine.encodeJSON([product.id, transaction_id])
+        key = Mengine.encodeJSON([product.id, transaction_id], None)
         # A store callback can arrive after the player switches profiles.
         for account_id in Mengine.getAccounts():
             try:
@@ -791,7 +791,7 @@ class SystemMonetization(System):
         if Mengine.hasAccountSetting(account_id, "purchaseRewards") is False:
             return
         journal = SecureStringValue("purchaseRewards", "{}")
-        if journal.loadSave(str(Mengine.getAccountSetting(account_id, "purchaseRewards"))) is not True:
+        if journal.loadSave(Mengine.getAccountSettingString(account_id, "purchaseRewards")) is not True:
             return
         receipts = SystemMonetization._decodeRewardReceipts(journal.getValue())
         if key not in receipts or receipts[key]["complete"] is not True:
@@ -799,25 +799,25 @@ class SystemMonetization(System):
         history = SecureStringValue("finalizedPurchases", "[]")
         if Mengine.hasAccountSetting(account_id, "finalizedPurchases") is False:
             return
-        if history.loadSave(str(Mengine.getAccountSetting(account_id, "finalizedPurchases"))) is not True:
+        if history.loadSave(Mengine.getAccountSettingString(account_id, "finalizedPurchases")) is not True:
             return
         finalized = SystemMonetization._decodeFinalizedPurchases(history.getValue())
         if key not in finalized:
             finalized.append(key)
         del receipts[key]
-        journal.setValue(Mengine.encodeJSON(receipts))
-        history.setValue(Mengine.encodeJSON(finalized[-128:]))
+        journal.setValue(Mengine.encodeJSON(receipts, None))
+        history.setValue(Mengine.encodeJSON(finalized[-128:], None))
         previous = {}
         try:
             for value in (journal, history):
-                previous[value.id] = Mengine.getAccountSetting(account_id, value.id)
-                if Mengine.changeAccountSetting(account_id, value.id, unicode(value.getSave())) is not True:
+                previous[value.id] = Mengine.getAccountSettingString(account_id, value.id)
+                if Mengine.changeAccountSettingString(account_id, value.id, value.getSave()) is not True:
                     raise RuntimeError("Unable to update finalized purchase journal")
             if Mengine.saveAccounts() is False:
                 raise RuntimeError("Unable to save finalized purchase journal")
         except Exception:
             for name, value in previous.iteritems():
-                Mengine.changeAccountSetting(account_id, name, value)
+                Mengine.changeAccountSettingString(account_id, name, value)
             raise
         if SystemMonetization._loaded_account == account_id:
             SystemMonetization.storage["purchaseRewards"] = journal
@@ -1468,7 +1468,7 @@ class SystemMonetization(System):
             _Log("Saver: save all data on device...", optional=True)
             for key, value in SystemMonetization.storage.items():
                 save = value.getSave()
-                Mengine.changeCurrentAccountSetting(key, unicode(save))
+                Mengine.changeCurrentAccountSettingString(key, save)
 
         else:
             for key in keys:
@@ -1477,7 +1477,7 @@ class SystemMonetization(System):
                     continue
                 save = SystemMonetization.storage[key].getSave()
                 _Log("Saver: save {!r} on device... [{}]".format(key, save), optional=True)
-                Mengine.changeCurrentAccountSetting(key, unicode(save))
+                Mengine.changeCurrentAccountSettingString(key, save)
 
         Mengine.saveAccounts()
         _Log("Saver: save complete...")
@@ -1491,7 +1491,7 @@ class SystemMonetization(System):
 
         for key in SystemMonetization.storage.keys():
             fn = observers.get(key)
-            Mengine.addCurrentAccountSetting(key, u'None', fn)
+            Mengine.addCurrentAccountSettingString(key, 'None', fn)
 
         # calls only on Create Account
 
@@ -1525,8 +1525,7 @@ class SystemMonetization(System):
                     default_value = value.getValue()
                     transaction.setValue(key, default_value)
                     continue
-                saved_setting = Mengine.getCurrentAccountSetting(key)
-                saved = str(saved_setting)
+                saved = Mengine.getCurrentAccountSettingString(key)
                 if saved == "None":
                     default_value = value.getValue()
                     transaction.setValue(key, default_value)
@@ -1535,7 +1534,7 @@ class SystemMonetization(System):
                     raise ValueError(message)
             receipts = SystemMonetization._loadRewardReceipts()
             SystemMonetization._loadFinalizedPurchases()
-            compacted = Mengine.encodeJSON(receipts)
+            compacted = Mengine.encodeJSON(receipts, None)
             if compacted != SystemMonetization.getStorageValue("purchaseRewards"):
                 transaction.setValue("purchaseRewards", compacted)
             SystemMonetization._prepareProductEntitlements(transaction)

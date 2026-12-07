@@ -237,6 +237,12 @@
             }
         },
         {
+            "Name": "Fragment_Grayscale",
+            "File": {
+                "Path": "Materials/GL_Fragment_Grayscale.txt"
+            }
+        },
+        {
             "Name": "Fragment_Legendary",
             "File": {
                 "Path": "Materials/GL_Fragment_Legendary.txt"

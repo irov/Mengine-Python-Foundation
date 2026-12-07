@@ -71,7 +71,7 @@ def _redact_payload(payload):
         payload_data = Mengine.decodeJSON(payload)
         redacted_payload_data = _redact_value(payload_data)
 
-        return Mengine.encodeJSON(redacted_payload_data)
+        return Mengine.encodeJSON(redacted_payload_data, None)
     except Exception:
         return _REDACTED_VALUE
 

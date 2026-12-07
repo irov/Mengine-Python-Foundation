@@ -41,7 +41,7 @@ class MonetizationTransaction(object):
         return self.settings.get(key, default)
 
     def setSetting(self, key, value):
-        self.settings[key] = unicode(value)
+        self.settings[key] = value.encode("utf-8") if isinstance(value, unicode) else str(value)
 
     def afterCommit(self, fn, *args):
         self.callbacks.append((fn, args))
@@ -53,18 +53,18 @@ class MonetizationTransaction(object):
         settings = self.settings.copy()
         for key, value in self.values.items():
             stored_value = type(self.storage[key])(key, value)
-            settings[key] = unicode(stored_value.getSave())
+            settings[key] = stored_value.getSave()
 
         previous = {}
         MonetizationTransaction.active = True
         try:
             for key, value in settings.iteritems():
                 if Mengine.hasCurrentAccountSetting(key) is False:
-                    if Mengine.addCurrentAccountSetting(key, u'None', None) is not True:
+                    if Mengine.addCurrentAccountSettingString(key, 'None', None) is not True:
                         raise RuntimeError("Unable to create purchase setting {!r}".format(key))
 
-                previous[key] = Mengine.getCurrentAccountSetting(key)
-                if Mengine.changeCurrentAccountSetting(key, value) is not True:
+                previous[key] = Mengine.getCurrentAccountSettingString(key)
+                if Mengine.changeCurrentAccountSettingString(key, value) is not True:
                     raise RuntimeError("Unable to write purchase setting {!r}".format(key))
 
             # saveAccount replaces this account's settings file and reports the actual write result.
@@ -72,7 +72,7 @@ class MonetizationTransaction(object):
                 raise RuntimeError("Unable to commit purchase account {!r}".format(self.account_id))
         except Exception:
             for key, value in previous.iteritems():
-                Mengine.changeCurrentAccountSetting(key, value)
+                Mengine.changeCurrentAccountSettingString(key, value)
             raise
         finally:
             MonetizationTransaction.active = False

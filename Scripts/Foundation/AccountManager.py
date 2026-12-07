@@ -42,7 +42,7 @@ class AccountManager(Manager):
     def onCreateDefaultAccount():
         DefaultAccount = Mengine.createDefaultAccount()
 
-        Mengine.changeCurrentAccountSetting("Name", u"Default")
+        Mengine.changeCurrentAccountSettingUnicode("Name", u"Default")
 
         DefaultMusicVolume = DefaultManager.getDefaultFloat("DefaultMusicVolume", 0.5)
         Mengine.changeCurrentAccountSettingFloat("MusicVolume", DefaultMusicVolume)
@@ -70,10 +70,10 @@ class AccountManager(Manager):
         GlobalAccount = Mengine.createGlobalAccount()
         Mengine.setGlobalAccount(GlobalAccount)
 
-        Mengine.addGlobalSetting("Name", u"Global", None)
-        Mengine.addGlobalSetting("GameVersion", u"1", None)
-        Mengine.addGlobalSetting("VersionFiles", u'', None)
-        Mengine.addGlobalSetting("VersionDate", u'', None)
+        Mengine.addGlobalSettingUnicode("Name", u"Global", None)
+        Mengine.addGlobalSettingUnicode("GameVersion", u"1", None)
+        Mengine.addGlobalSettingStrings("VersionFiles", [], None)
+        Mengine.addGlobalSettingUnicode("VersionDate", u'', None)
 
         return GlobalAccount
         pass
@@ -169,12 +169,12 @@ class AccountManager(Manager):
 
     @staticmethod
     def getGameVersion():
-        return Mengine.getGlobalSetting('GameVersion')
+        return Mengine.getGlobalSettingUnicode('GameVersion')
         pass
 
     @staticmethod
     def setGameVersion(version):
-        Mengine.changeGlobalSetting('GameVersion', version)
+        Mengine.changeGlobalSettingUnicode('GameVersion', version)
         pass
 
     @staticmethod
@@ -188,10 +188,10 @@ class AccountManager(Manager):
 
     @staticmethod
     def getVersionDate():
-        return Mengine.getGlobalSetting('VersionDate')
+        return Mengine.getGlobalSettingUnicode('VersionDate')
 
     @staticmethod
     def setVersionDate(value):
-        Mengine.changeGlobalSetting('VersionDate', value)
+        Mengine.changeGlobalSettingUnicode('VersionDate', value)
         pass
     pass

@@ -1,0 +1,20 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct FragmentIn
+{
+    float4 position [[position]];
+    half4  color;
+    float2 uv0;
+};
+
+fragment half4 fragmentShader(FragmentIn in [[stage_in]],
+                              texture2d<half> inSampler0 [[texture(0)]],
+                              sampler sampler0 [[sampler(0)]])
+{
+    half4 color = inSampler0.sample(sampler0, in.uv0);
+    half l = color.x * 0.3h + color.y * 0.59h + color.z * 0.11h;
+    half4 d = half4(l, l, l, color.w);
+
+    return in.color * d;
+}

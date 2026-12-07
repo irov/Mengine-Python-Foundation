@@ -39,7 +39,7 @@ class AdminPanelProvider(BaseProvider):
         if callable(callback) is False:
             raise ValueError("OpButton panel callback must be callable")
 
-        return AdminPanelProvider._call("setTab", tab, Mengine.encodeJSON(layout), callback, *args)
+        return AdminPanelProvider._call("setTab", tab, Mengine.encodeJSON(layout, None), callback, *args)
 
     @staticmethod
     def removeTab(tab):

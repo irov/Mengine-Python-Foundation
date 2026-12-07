@@ -15,7 +15,7 @@ class TaskHeaderDataPlayfab(Task):
         self.requestId = None
 
     def _onRun(self):
-        json_data = Mengine.encodeJSON(self.data)
+        json_data = Mengine.encodeJSON(self.data, None)
 
         self.requestId = Mengine.headerData(self.url, self.headers, json_data, self._onHeaderData)
 
