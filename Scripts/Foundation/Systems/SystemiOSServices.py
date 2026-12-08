@@ -36,7 +36,6 @@ class SystemiOSServices(System):
     _CloudSave_provider_status = False
     _StoreKit_provider_status = False
 
-    EVENT_PRODUCTS_RESPONDED = Event("iOSInAppPurchaseProductsResponded")
     _restore_account_id = None
     _restore_pending_transactions = None
     _restore_claimed_transactions = set()
@@ -414,12 +413,10 @@ class SystemiOSServices(System):
     def _cbProductsResponse(products):
         """Publish store prices; StoreKit keeps the native products for purchase requests."""
 
-        if len(products) == 0:
+        if not products:
             _Log("[StoreKit] (callback) Products Response Empty", err=True, force=True)
-            SystemiOSServices.EVENT_PRODUCTS_RESPONDED(True)
-            return
-
-        _Log("[StoreKit] (callback) Products Response: {}".format([product["productId"] for product in products]))
+        else:
+            _Log("[StoreKit] (callback) Products Response: {}".format([product["productId"] for product in products]))
 
         game_products = {}
 
@@ -435,15 +432,13 @@ class SystemiOSServices(System):
             }
             game_products[product_id] = params
 
-        currency = products[0]["currencyCode"]
+        currency = products[0]["currencyCode"] if products else None
         Notification.notify(Notificator.onProductsUpdate, game_products, currency)
-
-        SystemiOSServices.EVENT_PRODUCTS_RESPONDED(True)
 
     @staticmethod
     def _cbProductsFailed():
         _Log("[StoreKit] (callback) Products Request Failed", err=True)
-        SystemiOSServices.EVENT_PRODUCTS_RESPONDED(False)
+        Notification.notify(Notificator.onProductsUpdate, {})
 
     @staticmethod
     def _cbTransaction(transaction):

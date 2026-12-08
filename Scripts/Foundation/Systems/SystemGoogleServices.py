@@ -41,9 +41,7 @@ class SystemGoogleServices(SystemAndroid):
 
     __on_auth_achievements = {}
     __on_auth_cbs = {}
-    sku_response_event = Event("SkuListResponse")   # todo: check is deprecated
 
-    s_products = {}
     __billing_query_stopped = True
     __billing_query_retry = 0
     __billing_query_waiting_for_recovery = False
@@ -131,7 +129,8 @@ class SystemGoogleServices(SystemAndroid):
             # query products & purchases (for restore)
             _setCallback("onGooglePlayBillingReconnected", SystemGoogleServices.__cbBillingConnectionReady)
             _setCallback("onGooglePlayBillingQueryProductSuccess", SystemGoogleServices.__cbBillingQueryProductsSuccess)
-            _setCallback("onGooglePlayBillingQueryProductFailed", SystemGoogleServices.__cbBillingQueryProductsFail)
+            _setCallback("onGooglePlayBillingQueryProductFailed", SystemGoogleServices.__cbBillingProductsUnavailable)
+            _setCallback("onGooglePlayBillingDisconnected", SystemGoogleServices.__cbBillingProductsUnavailable)
             _setCallback("onGooglePlayBillingQueryProductError", SystemGoogleServices.__cbBillingQueryProductsError)
             _setCallback("onGooglePlayBillingRestorePurchasesSuccess", SystemGoogleServices.__cbBillingRestorePurchasesSuccess)
             _setCallback("onGooglePlayBillingRestorePurchasesFailed", SystemGoogleServices.__cbBillingRestorePurchasesFailed)
@@ -383,31 +382,29 @@ class SystemGoogleServices(SystemAndroid):
         return owned
 
     @staticmethod
-    def responseProducts():
-        if SystemGoogleServices.s_products is None:
-            return
-
+    def responseProducts(details_list):
         currency = None
         products = {}
-        for prod_id, details in SystemGoogleServices.s_products.iteritems():
-            offer = details.get("oneTimePurchaseOfferDetails")
-            if (offer is None or "priceAmountMicros" not in offer or
-                    (offer.get("priceCurrencyCode") in (None, "") and
-                     offer.get("formattedPrice") in (None, ""))):
-                _Log("[Billing] product {!r} has no price offer; skipping price update".format(prod_id),
+
+        for details in details_list:
+            prod_id = details["productId"]
+            offer = details.get("oneTimePurchaseOfferDetails") or {}
+            formatted_price = offer.get("formattedPrice")
+            price_micros = offer.get("priceAmountMicros")
+            if not formatted_price or price_micros is None:
+                _Log("[Billing] product {!r} has no complete price offer; skipping price update".format(prod_id),
                      warn=True, force=True)
                 continue
 
             params = {
-                # convert price from micros to normal with 2 digits after comma
-                "price": round(float(offer["priceAmountMicros"]) / 1000000, 2),
-                "formatted_price": offer.get("formattedPrice"),
+                "price": float(price_micros) / 1000000,
+                "formatted_price": formatted_price,
                 "descr": str(details["description"]),
                 "name": str(details["name"])
             }
             products[prod_id] = params
 
-            if currency is None or currency == "":
+            if not currency:
                 currency = offer.get("priceCurrencyCode")
 
         _Log("[Billing] response on queryProducts: {}".format(products))
@@ -522,16 +519,14 @@ class SystemGoogleServices(SystemAndroid):
         if TaskManager.existTaskChain(BILLING_QUERY_PRODUCTS_RETRY_TASK) is True:
             TaskManager.cancelTaskChain(BILLING_QUERY_PRODUCTS_RETRY_TASK)
 
-        SystemGoogleServices.sku_response_event()
-
-        # save
-        SystemGoogleServices.s_products = {product["productId"]: product for product in products}
-        SystemGoogleServices.responseProducts()
+        SystemGoogleServices.responseProducts(products)
 
     @staticmethod
-    def __cbBillingQueryProductsFail():
+    def __cbBillingProductsUnavailable():
         if SystemGoogleServices.__billing_query_stopped is True:
             return
+
+        SystemGoogleServices.responseProducts([])
 
         SystemGoogleServices.__billing_query_waiting_for_recovery = True
         SystemGoogleServices.__scheduleBillingQueryProductsRetry()
@@ -544,6 +539,8 @@ class SystemGoogleServices(SystemAndroid):
         SystemGoogleServices.__billing_query_waiting_for_recovery = False
         if TaskManager.existTaskChain(BILLING_QUERY_PRODUCTS_RETRY_TASK) is True:
             TaskManager.cancelTaskChain(BILLING_QUERY_PRODUCTS_RETRY_TASK)
+        SystemGoogleServices.responseProducts([])
+
         _Log("[Billing cb] query products ERROR: code={!r} exception={!r}".format(code, exception))
 
     @staticmethod

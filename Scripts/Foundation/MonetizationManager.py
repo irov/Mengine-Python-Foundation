@@ -11,6 +11,8 @@ ALLOWED_STORE_PROVIDERS = ["Store", "GameStore", None]
 
 
 class MonetizationManager(CurrencyManager):
+    PRICE_UNAVAILABLE = u"\u2014".encode("utf-8")
+
     __PARAMS_TABLE_NAMES = {
         "general": "MonetizationGeneral",
         "store_items": "StoreItems",
@@ -49,13 +51,9 @@ class MonetizationManager(CurrencyManager):
             self.tag = MonetizationManager.getRecordValue(record, "Tag", cast=str)
             self.limit_delay = MonetizationManager.getRecordValue(record, "LimitDelay")
             self.offer_delay = MonetizationManager.getRecordValue(record, "OfferDelay")
-            product_params = MonetizationManager.getProductInfo(self.id)
-            self.discount = MonetizationManager.getRecordValue(record, "Discount") or product_params.discount
-            self._old_price = MonetizationManager.getRecordValue(record, "OldPrice")
             self.id_title = MonetizationManager.getRecordValue(record, "TitleTextID", default=self.DEFAULT_TEXT_ID)
             self.id_descr = MonetizationManager.getRecordValue(record, "DescrTextID", default=self.DEFAULT_TEXT_ID)
             self.id_new_price = MonetizationManager.getRecordValue(record, "NewPriceTextID", default=self.DEFAULT_TEXT_ID)
-            self.id_old_price = MonetizationManager.getRecordValue(record, "OldPriceTextID", default=self.DEFAULT_TEXT_ID)
             self.id_discount = MonetizationManager.getRecordValue(record, "DiscountTextID", default=self.DEFAULT_TEXT_ID)
             self.id_reward_gold = MonetizationManager.getRecordValue(record, "RewardGoldTextID", default=self.DEFAULT_TEXT_ID)
             self.id_reward_energy = MonetizationManager.getRecordValue(record, "RewardEnergyTextID", default=self.DEFAULT_TEXT_ID)
@@ -71,18 +69,6 @@ class MonetizationManager(CurrencyManager):
             self.purchase_prototype_name = MonetizationManager.getRecordValue(record, "PurchasePrototypeName")
             self.purchase_action = MonetizationManager.getRecordValue(record, "PurchaseClickAction",
                                                                       default=self.ACTIONS[0], whitelist=self.ACTIONS)
-
-        @property
-        def price(self):
-            return MonetizationManager.getProductPrice(self.id)
-
-        @property
-        def old_price(self):
-            if self._old_price:
-                return self._old_price
-            price = self.price
-            old_price = (price / self.discount) if None not in [price, self.discount] else None
-            return old_price
 
     class StoreImageParam(__Param):
         """ Special util for GameStore item's image (icon) """
@@ -128,16 +114,12 @@ class MonetizationManager(CurrencyManager):
             else:
                 self.is_consumable = MonetizationManager.getRecordValue(record, "IsConsumable", default=True, cast=bool)
 
-            if "AbstractPrice" in record:
-                if _DEVELOPMENT is True:
-                    Trace.msg_err("DEPRECATED warning: ProductInfoParam {!r} - param 'AbstractPrice' is deprecated, "
-                                  "use 'Price' instead".format(self.id))
-                self.price = MonetizationManager.getRecordValue(record, "AbstractPrice", default=0)
-            else:
+            self.currency = MonetizationManager.getRecordValue(record, "Currency", default="Real")
+            self.price = None
+            if self.currency != "Real":
                 self.price = MonetizationManager.getRecordValue(record, "Price", default=0)
             self.discount = MonetizationManager.getRecordValue(record, "Discount")
             self.formatted_price = None  # localized price supplied by the store, including currency
-            self.currency = MonetizationManager.getRecordValue(record, "Currency", default="Real")
 
             self.group_id = MonetizationManager.getRecordValue(record, "GroupID")
             self.subgroup_id = MonetizationManager.getRecordValue(record, "SubGroupID")
@@ -145,15 +127,6 @@ class MonetizationManager(CurrencyManager):
             # store reports this product as owned on a fresh install: with True the reward is not applied silently,
             # the purchase becomes delayed and the player takes it by the restore button
             self.delay_purchase = MonetizationManager.getRecordValue(record, "DelayPurchase", default=False, cast=bool)
-
-        @property
-        def discount_price(self):
-            if self.discount is None:
-                return self.price
-            discount_price = round(self.price / (1 - self.discount), 1)
-            if discount_price - int(discount_price) == 0:
-                return int(discount_price)
-            return discount_price
 
         def isConsumable(self):
             return self.is_consumable is True
@@ -404,13 +377,7 @@ class MonetizationManager(CurrencyManager):
             hasProductInfo=MonetizationManager.hasProductInfo,
         ))
 
-        # --- How to update products?
         MonetizationManager.addObserver(Notificator.onProductsUpdate, MonetizationManager._cbProductsUpdate)
-        # Optional step 1: call policy 'CurrentProductsCall' and do something with current products
-        #   i.e. setSkuList and respond product's details from Google services by cur product's ids
-        # Step 2: send push to `onProductsUpdate` with new params dict (see details in `_cbProductsUpdate` observer)
-        # Step 3: `_cbProductsUpdate` called and changes ProductsParams
-        # Step 4: on done sends push on `onProductsUpdateDone`
 
         MonetizationManager.addObserver(Notificator.onGetRemoteConfig, MonetizationManager._cbGetRemoteConfig)
 
@@ -433,11 +400,10 @@ class MonetizationManager(CurrencyManager):
 
     @staticmethod
     def _cbProductsUpdate(upd_params_dict, currency=None):
-        """     updates s_products params.
-            @param upd_params_dict: dict with next template: {prod_id: {param: new_value}, ...};
-            @param currency: ISO 4217 currency code;
+        """Apply the full store response and clear prices for products missing from it.
 
-            You can change only this values: price, formatted_price, name, descr
+        upd_params_dict maps product IDs to price, formatted_price, name and descr.
+        currency is the ISO 4217 currency code.
         """
         if isinstance(upd_params_dict, dict) is False:
             Trace.log("Manager", 0, "_cbProductsUpdate works only with dicts")
@@ -448,14 +414,16 @@ class MonetizationManager(CurrencyManager):
         if currency is not None and currency != "":
             MonetizationManager.setCurrentCurrencyCode(currency)
 
+        for product in MonetizationManager.s_products.itervalues():
+            if product.getCurrency() == "Real":
+                product.price = None
+                product.formatted_price = None
+
         for prod_id, new_params_dict in upd_params_dict.iteritems():
             if MonetizationManager.hasProductInfo(prod_id) is False:
                 continue
 
             product = MonetizationManager.getProductInfo(prod_id)
-            if "price" in new_params_dict and "formatted_price" not in new_params_dict:
-                # A numeric price change invalidates the old localized price.
-                product.formatted_price = None
             for key, value in new_params_dict.iteritems():
                 if key not in whitelist_params:
                     continue
