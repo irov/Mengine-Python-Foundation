@@ -15,14 +15,21 @@ class SystemAndroidLocalNotifications(SystemAndroid):
     def _onInitialize(self):
         super(SystemAndroidLocalNotifications, self)._onInitialize()
 
+        self._addAndroidCallback(PLUGIN_NAME, "onLocalNotificationsPress", self.__onLocalNotificationsPress)
+
         methods = dict(setNotificationDelay=SystemAndroidLocalNotifications.setNotificationDelay)
         LocalNotificationsProvider.setProvider(PROVIDER_NAME, methods)
 
     def _onFinalize(self):
+        self._removeAndroidCallbacks(PLUGIN_NAME)
         super(SystemAndroidLocalNotifications, self)._onFinalize()
 
         if LocalNotificationsProvider.getName() == PROVIDER_NAME:
             LocalNotificationsProvider.removeProvider()
+
+    @staticmethod
+    def __onLocalNotificationsPress(notification_id):
+        Notification.notify(Notificator.onLocalNotificationsPress, notification_id)
 
     @staticmethod
     def setNotificationDelay(name, seconds):

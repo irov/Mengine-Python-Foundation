@@ -745,6 +745,7 @@ def onInitialize():
         , "onReleasePurchased"
 
         , "onAppRated"
+        , "onLocalNotificationsPress"
         , "onGetRemoteConfig"
 
         , "onUserLoggedIn"
