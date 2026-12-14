@@ -4,13 +4,16 @@ class SupportMail(object):
     @staticmethod
     def open(subject, body, technical_info):
         receiver = Mengine.getGameParamUnicode("TechnicalSupportEmail")
+        if not receiver:
+            return False
 
         if _DEVELOPMENT is True:
             Trace.msg("DUMMY send support mail:\n  Receiver: {!r}\n  Subject: {!r}"
                       "\n{}\n{}\n  (Include player save)".format(receiver, subject, body, technical_info))
 
         try:
-            Mengine.openMail(receiver, subject, body, technical_info)
+            if Mengine.openMail(receiver, subject, body, technical_info) is False:
+                return False
         except Exception as ex:
             Trace.log_exception("Provider", 0, "SupportMail.open: %s" % ex)
             return False
