@@ -5,6 +5,7 @@ from Foundation.Providers.RateAppProvider import RateAppProvider
 from Foundation.Providers.PaymentProvider import PaymentProvider
 from Foundation.Providers.ProductsProvider import ProductsProvider
 from Foundation.Providers.AchievementsProvider import AchievementsProvider
+from Foundation.Providers.CloudSaveProvider import CloudSaveProvider
 from Foundation.Providers.ConsentProvider import ConsentProvider
 from Foundation.Providers.LeaderboardProvider import LeaderboardProvider
 
@@ -32,6 +33,7 @@ class SystemiOSServices(System):
     _GameCenter_authenticated = False
     _GameCenter_synchronized = False
     _GameCenter_provider_status = False
+    _CloudSave_provider_status = False
     _StoreKit_provider_status = False
 
     EVENT_PRODUCTS_RESPONDED = Event("iOSInAppPurchaseProductsResponded")
@@ -71,6 +73,8 @@ class SystemiOSServices(System):
                 showLeaderboard=self.showLeaderboard,
             ))
 
+            self.setCloudSaveProvider()
+
         # todo: promocodes handling in onRequestPromoCodeResult
 
         self.__addDevToDebug()
@@ -78,6 +82,8 @@ class SystemiOSServices(System):
     def _onFinalize(self):
         self.__remDevToDebug()
 
+        if self._CloudSave_provider_status is True:
+            self.removeCloudSaveProvider()
         if SystemiOSServices._GameCenter_provider_status is True:
             self.removeGameCenterConnectProvider()
         if SystemiOSServices._StoreKit_provider_status is True:
@@ -180,6 +186,37 @@ class SystemiOSServices(System):
         b_check = Mengine.iOSGameCenterCheckAchievement(achievement_name)
         _Log("[GameCenter] CHECK ACHIEVEMENT {!r} RESULT: {}".format(achievement_name, b_check), force=True)
         return b_check
+
+    # --- Saved games -------------------------------------------------------------------------------------------------
+
+    def setCloudSaveProvider(self):
+        methods = dict(
+            read=SystemiOSServices.readSavedGame,
+            write=SystemiOSServices.writeSavedGame,
+            delete=SystemiOSServices.deleteSavedGame,
+        )
+        self._CloudSave_provider_status = CloudSaveProvider.setProvider("GameCenter", methods)
+
+    def removeCloudSaveProvider(self):
+        CloudSaveProvider.removeProvider()
+        self._CloudSave_provider_status = False
+
+    @staticmethod
+    def readSavedGame(slot, request_id, owner, interactive):
+        Mengine.iOSGameCenterReadSavedGame(slot, request_id, owner, interactive, SystemiOSServices.__cbSavedGame)
+
+    @staticmethod
+    def writeSavedGame(slot, request_id, owner, fingerprint, payload):
+        Mengine.iOSGameCenterWriteSavedGame(slot, request_id, owner, fingerprint, payload, SystemiOSServices.__cbSavedGame)
+
+    @staticmethod
+    def deleteSavedGame(slot, request_id, owner):
+        Mengine.iOSGameCenterDeleteSavedGame(slot, request_id, owner, SystemiOSServices.__cbSavedGame)
+
+    @staticmethod
+    def __cbSavedGame(request_id, status, owner, fingerprint, saves):
+        _Log("[Saved game cb] request {} status {}".format(request_id, status))
+        Notification.notify(Notificator.onCloudSaveResult, request_id, status, owner, fingerprint, saves)
 
     # --- Leaderboard -------------------------------------------------------------------------------------------------
 

@@ -750,6 +750,8 @@ def onInitialize():
         , "onUserLoggedIn"
         , "onUserLoggedOut"
 
+        , "onCloudSaveResult"
+
         , "onInternetConnectionAvailable"
         , "onInternetConnectionLost"
 
@@ -920,6 +922,7 @@ def onInitialize():
         , "FacebookProvider"
         , "AchievementsProvider"
         , "LeaderboardProvider"
+        , "CloudSaveProvider"
         , "AuthProvider"   # main account
         , "RemoteConfigProvider"
         , "AnalyticsProvider"

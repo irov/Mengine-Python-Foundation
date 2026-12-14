@@ -53,36 +53,43 @@ class BaseProvider(object):
         cls.s_name = None
         cls.s_methods = {}
 
-    @classmethod
-    def _call(cls, name, *args, **kwargs):
-        fn = cls.s_methods.get(name)
+    if _DEVELOPMENT is True:
+        @classmethod
+        def _call(cls, name, *args, **kwargs):
+            fn = cls.s_methods.get(name)
+            if fn is None:
+                return cls.__callNotFoundCb(name, *args, **kwargs)
 
-        if fn is None:
-            return cls.__callNotFoundCb(name, *args, **kwargs)
+            try:
+                return fn(*args, **kwargs)
+            except Exception as ex:
+                return cls.__callExceptionCb(ex, name, *args, **kwargs)
 
-        try:
+        @classmethod
+        def __callNotFoundCb(cls, name, *args, **kwargs):
+            fail_cb_name = "_{}NotFoundCb".format(name)
+            fail_cb = getattr(cls, fail_cb_name, None)
+            if callable(fail_cb) is True:
+                return fail_cb(*args, **kwargs)
+
+            Trace.log("Provider", cls.trace_level, "Class {} Provider {} Not found method '{}' in {}".format(cls, cls.s_name, name, cls.s_methods))
+
+        @classmethod
+        def __callExceptionCb(cls, ex, name, *args, **kwargs):
+            exception_cb_name = "_{}ExceptionCb".format(name)
+            exception_cb = getattr(cls, exception_cb_name, None)
+            if callable(exception_cb) is True:
+                return exception_cb(ex, *args, **kwargs)
+
+            raise
+    else:
+        @classmethod
+        def _call(cls, name, *args, **kwargs):
+            fn = cls.s_methods.get(name)
+            if fn is None:
+                return None
+
             return fn(*args, **kwargs)
-        except Exception as e:
-            return cls.__callException(e, name, *args, **kwargs)
-
-
-    @classmethod
-    def __callNotFoundCb(cls, name, *args, **kwargs):
-        fail_cb_name = "_{}NotFoundCb".format(name)
-        fail_cb = getattr(cls, fail_cb_name, None)
-        if callable(fail_cb) is True:
-            return fail_cb(*args, **kwargs)
-
-        Trace.log("Provider", cls.trace_level, "Class {} Provider {} Not found method '{}' in {}".format(cls, cls.s_name, name, cls.s_methods))
-
-    @classmethod
-    def __callException(cls, e, name, *args, **kwargs):
-        exception_cb_name = "_{}ExceptionCb".format(name)
-        exception_cb = getattr(cls, exception_cb_name, None)
-        if callable(exception_cb) is True:
-            return exception_cb(e, *args, **kwargs)
-
-        raise e
 
     @classmethod
     def hasMethod(cls, name):

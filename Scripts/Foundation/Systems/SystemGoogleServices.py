@@ -4,6 +4,7 @@ from Foundation.Providers.AchievementsProvider import AchievementsProvider
 from Foundation.Providers.PaymentProvider import PaymentProvider
 from Foundation.Providers.ProductsProvider import ProductsProvider
 from Foundation.Providers.AuthProvider import AuthProvider
+from Foundation.Providers.CloudSaveProvider import CloudSaveProvider
 from Foundation.Providers.ConsentProvider import ConsentProvider
 from Foundation.Providers.LeaderboardProvider import LeaderboardProvider
 from Foundation.Systems.SystemAndroid import SystemAndroid
@@ -80,6 +81,8 @@ class SystemGoogleServices(SystemAndroid):
             _setCallback("onGoogleGameSocialShowLeaderboardCanceled", SystemGoogleServices.__cbShowLeaderboardCanceled)
             _setCallback("onGoogleGameSocialShowLeaderboardError", SystemGoogleServices.__cbShowLeaderboardError)
 
+            _setCallback("onGoogleGameSocialSavedGame", SystemGoogleServices.__cbSavedGame)
+
             AchievementsProvider.setProvider("Google", dict(
                 unlockAchievement=SystemGoogleServices.unlockAchievement,
                 incrementAchievement=SystemGoogleServices.incrementAchievement,
@@ -89,6 +92,12 @@ class SystemGoogleServices(SystemAndroid):
             LeaderboardProvider.setProvider("Google", dict(
                 submitLeaderboardScore=SystemGoogleServices.submitLeaderboardScore,
                 showLeaderboard=SystemGoogleServices.showLeaderboard,
+            ))
+
+            CloudSaveProvider.setProvider("GooglePlayGames", dict(
+                read=SystemGoogleServices.readSavedGame,
+                write=SystemGoogleServices.writeSavedGame,
+                delete=SystemGoogleServices.deleteSavedGame,
             ))
 
             AuthProvider.setProvider("Google", dict(
@@ -197,6 +206,8 @@ class SystemGoogleServices(SystemAndroid):
 
     def _onFinalize(self):
         self._removeAndroidCallbacks()
+        if self.b_plugins[GOOGLE_GAME_SOCIAL_PLUGIN] is True:
+            CloudSaveProvider.removeProvider()
         self.__remDevToDebug()
 
     def _onStop(self):
@@ -696,6 +707,25 @@ class SystemGoogleServices(SystemAndroid):
         #  error while query purchases
         _Log("[Billing cb] restore purchases error: code={!r} exception={!r}".format(code, exception), err=True, force=True)
         Notification.notify(Notificator.onRestorePurchasesResult, False)
+
+    # --- Saved games ---------------------------------------------------------------------------------------------
+
+    @staticmethod
+    def readSavedGame(slot, request_id, owner, interactive):
+        Mengine.androidMethod(GOOGLE_GAME_SOCIAL_PLUGIN, "readSavedGame", slot, request_id, owner, interactive)
+
+    @staticmethod
+    def writeSavedGame(slot, request_id, owner, fingerprint, payload):
+        Mengine.androidMethod(GOOGLE_GAME_SOCIAL_PLUGIN, "writeSavedGame", slot, request_id, owner, fingerprint, payload)
+
+    @staticmethod
+    def deleteSavedGame(slot, request_id, owner):
+        Mengine.androidMethod(GOOGLE_GAME_SOCIAL_PLUGIN, "deleteSavedGame", slot, request_id, owner)
+
+    @staticmethod
+    def __cbSavedGame(request_id, status, owner, fingerprint, saves):
+        _Log("[Saved game cb] request {} status {}".format(request_id, status))
+        Notification.notify(Notificator.onCloudSaveResult, request_id, status, owner, fingerprint, saves)
 
     # --- Achievements --------------------------------------------------------------------------------------------
 
