@@ -438,7 +438,7 @@ class SystemiOSServices(System):
     @staticmethod
     def _cbProductsFailed():
         _Log("[StoreKit] (callback) Products Request Failed", err=True)
-        Notification.notify(Notificator.onProductsUpdate, {})
+        Notification.notify(Notificator.onProductsUpdate, {}, None)
 
     @staticmethod
     def _cbTransaction(transaction):

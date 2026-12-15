@@ -127,11 +127,11 @@ class SystemGoogleServices(SystemAndroid):
             _setCallback("onGooglePlayBillingPurchasesUpdatedUserCanceled", SystemGoogleServices.__cbBillingPurchaseCanceled)
             _setCallback("onGooglePlayBillingPurchasesUpdatedOk", SystemGoogleServices.__cbBillingPurchaseOk)
             # query products & purchases (for restore)
-            _setCallback("onGooglePlayBillingReconnected", SystemGoogleServices.__cbBillingConnectionReady)
-            _setCallback("onGooglePlayBillingQueryProductSuccess", SystemGoogleServices.__cbBillingQueryProductsSuccess)
-            _setCallback("onGooglePlayBillingQueryProductFailed", SystemGoogleServices.__cbBillingProductsUnavailable)
-            _setCallback("onGooglePlayBillingDisconnected", SystemGoogleServices.__cbBillingProductsUnavailable)
-            _setCallback("onGooglePlayBillingQueryProductError", SystemGoogleServices.__cbBillingQueryProductsError)
+            _setCallback("onGooglePlayBillingReconnected", SystemGoogleServices.__cbBillingReconnected)
+            _setCallback("onGooglePlayBillingDisconnected", SystemGoogleServices.__cbBillingDisconnected)
+            _setCallback("onGooglePlayBillingQueryProductSuccess", SystemGoogleServices.__cbBillingQueryProductSuccess)
+            _setCallback("onGooglePlayBillingQueryProductFailed", SystemGoogleServices.__cbBillingQueryProductFailed)
+            _setCallback("onGooglePlayBillingQueryProductError", SystemGoogleServices.__cbBillingQueryProductError)
             _setCallback("onGooglePlayBillingRestorePurchasesSuccess", SystemGoogleServices.__cbBillingRestorePurchasesSuccess)
             _setCallback("onGooglePlayBillingRestorePurchasesFailed", SystemGoogleServices.__cbBillingRestorePurchasesFailed)
             _setCallback("onGooglePlayBillingRestorePurchasesError", SystemGoogleServices.__cbBillingRestorePurchasesError)
@@ -160,11 +160,10 @@ class SystemGoogleServices(SystemAndroid):
             ))
 
             SystemGoogleServices.__billing_query_stopped = False
-            SystemGoogleServices.__billing_query_retry = 0
-            SystemGoogleServices.__billing_query_waiting_for_recovery = False
+            SystemGoogleServices.__resetBillingQueryRetry()
 
-            Mengine.waitSemaphore("GooglePlayBillingReady", SystemGoogleServices.__cbBillingConnectionReady)
-            SystemGoogleServices.__cbGooglePlayBillingInitialized()
+            Mengine.waitSemaphore("GooglePlayBillingReady", SystemGoogleServices.__cbGooglePlayBillingReady)
+            SystemGoogleServices.__queryBillingProducts()
 
         if self.b_plugins[GOOGLE_IN_APP_REVIEWS_PLUGIN] is True:
             def _setCallback(callback_name, *callback):
@@ -211,15 +210,13 @@ class SystemGoogleServices(SystemAndroid):
 
     def _onStop(self):
         SystemGoogleServices.__billing_query_stopped = True
-        SystemGoogleServices.__billing_query_waiting_for_recovery = False
-        if TaskManager.existTaskChain(BILLING_QUERY_PRODUCTS_RETRY_TASK) is True:
-            TaskManager.cancelTaskChain(BILLING_QUERY_PRODUCTS_RETRY_TASK)
+        SystemGoogleServices.__resetBillingQueryRetry()
         if TaskManager.existTaskChain("SystemGoogleServices_SignIn") is True:
             TaskManager.cancelTaskChain("SystemGoogleServices_SignIn")
 
     @staticmethod
     def __cbNetworkAvailable():
-        SystemGoogleServices.__cbBillingConnectionReady()
+        SystemGoogleServices.__resumeBillingQuery()
         Notification.notify(Notificator.onInternetConnectionAvailable)
 
     @staticmethod
@@ -340,28 +337,32 @@ class SystemGoogleServices(SystemAndroid):
     # --- GooglePlayBilling --------------------------------------------------------------------------------------------
 
     @staticmethod
-    def __cbGooglePlayBillingInitialized():
+    def __queryBillingProducts():
         if SystemGoogleServices.__billing_query_stopped is True:
             return
 
-        _Log("Start connect to the billing client...")
-        consumableIds, nonconsumableIds = ProductsProvider.getQueryProductIds()
-        _Log("[Billing] query products consumable: {!r} nonconsumable: {!r}".format(consumableIds, nonconsumableIds))
-        Mengine.androidMethod(GOOGLE_PLAY_BILLING_PLUGIN, "queryProducts", consumableIds, nonconsumableIds)
+        consumable_ids, non_consumable_ids = ProductsProvider.getQueryProductIds()
+        _Log("[Billing] query products consumable: {!r} nonconsumable: {!r}".format(consumable_ids, non_consumable_ids))
+        Mengine.androidMethod(GOOGLE_PLAY_BILLING_PLUGIN, "queryProducts", consumable_ids, non_consumable_ids)
 
     @staticmethod
-    def __cbBillingConnectionReady(_value=None):
+    def __cbGooglePlayBillingReady(_value):
+        SystemGoogleServices.__resumeBillingQuery()
+
+    @staticmethod
+    def __cbBillingReconnected():
+        SystemGoogleServices.__resumeBillingQuery()
+
+    @staticmethod
+    def __resumeBillingQuery():
         if SystemGoogleServices.__billing_query_stopped is True:
             return
+
         if SystemGoogleServices.__billing_query_waiting_for_recovery is False:
             return
 
-        SystemGoogleServices.__billing_query_waiting_for_recovery = False
-        if TaskManager.existTaskChain(BILLING_QUERY_PRODUCTS_RETRY_TASK) is True:
-            TaskManager.cancelTaskChain(BILLING_QUERY_PRODUCTS_RETRY_TASK)
-
-        SystemGoogleServices.__billing_query_retry = 0
-        SystemGoogleServices.__cbGooglePlayBillingInitialized()
+        SystemGoogleServices.__resetBillingQueryRetry()
+        SystemGoogleServices.__queryBillingProducts()
 
     @staticmethod
     def buy(product_id):
@@ -390,17 +391,20 @@ class SystemGoogleServices(SystemAndroid):
             prod_id = details["productId"]
             offer = details.get("oneTimePurchaseOfferDetails") or {}
             formatted_price = offer.get("formattedPrice")
+            if not formatted_price:
+                _Log("[Billing] product {!r} has no formatted price".format(prod_id), warn=True, force=True)
+                continue
+
             price_micros = offer.get("priceAmountMicros")
-            if not formatted_price or price_micros is None:
-                _Log("[Billing] product {!r} has no complete price offer; skipping price update".format(prod_id),
-                     warn=True, force=True)
+            if price_micros is None:
+                _Log("[Billing] product {!r} has no price in micros".format(prod_id), warn=True, force=True)
                 continue
 
             params = {
                 "price": float(price_micros) / 1000000,
                 "formatted_price": formatted_price,
-                "descr": str(details["description"]),
-                "name": str(details["name"])
+                "descr": details["description"],
+                "name": details["name"]
             }
             products[prod_id] = params
 
@@ -504,7 +508,7 @@ class SystemGoogleServices(SystemAndroid):
         SystemGoogleServices.handlePurchased([prod_id], False)
 
     @staticmethod
-    def __cbBillingQueryProductsSuccess(products):
+    def __cbBillingQueryProductSuccess(products):
         # ProductDetails from the Android bridge contain productId, name,
         # description and oneTimePurchaseOfferDetails with priceAmountMicros,
         # priceCurrencyCode and formattedPrice (including the currency).
@@ -513,35 +517,42 @@ class SystemGoogleServices(SystemAndroid):
             return
 
         _Log("[Billing cb] query products SUCCESS: {!r}".format(products))
-        SystemGoogleServices.__billing_query_retry = 0
-        SystemGoogleServices.__billing_query_waiting_for_recovery = False
-
-        if TaskManager.existTaskChain(BILLING_QUERY_PRODUCTS_RETRY_TASK) is True:
-            TaskManager.cancelTaskChain(BILLING_QUERY_PRODUCTS_RETRY_TASK)
-
+        SystemGoogleServices.__resetBillingQueryRetry()
         SystemGoogleServices.responseProducts(products)
 
     @staticmethod
-    def __cbBillingProductsUnavailable():
-        if SystemGoogleServices.__billing_query_stopped is True:
-            return
-
-        SystemGoogleServices.responseProducts([])
-
-        SystemGoogleServices.__billing_query_waiting_for_recovery = True
-        SystemGoogleServices.__scheduleBillingQueryProductsRetry()
+    def __cbBillingQueryProductFailed():
+        SystemGoogleServices.__handleBillingProductsUnavailable()
 
     @staticmethod
-    def __cbBillingQueryProductsError(code, exception):
+    def __cbBillingDisconnected():
+        SystemGoogleServices.__handleBillingProductsUnavailable()
+
+    @staticmethod
+    def __handleBillingProductsUnavailable():
         if SystemGoogleServices.__billing_query_stopped is True:
             return
 
+        # A synchronous price observer can stop the system and cancel this retry.
+        SystemGoogleServices.__billing_query_waiting_for_recovery = True
+        SystemGoogleServices.__scheduleBillingQueryProductsRetry()
+        SystemGoogleServices.responseProducts([])
+
+    @staticmethod
+    def __cbBillingQueryProductError(code, exception):
+        if SystemGoogleServices.__billing_query_stopped is True:
+            return
+
+        _Log("[Billing cb] query products ERROR: code={!r} exception={!r}".format(code, exception))
+        SystemGoogleServices.__resetBillingQueryRetry()
+        SystemGoogleServices.responseProducts([])
+
+    @staticmethod
+    def __resetBillingQueryRetry():
+        SystemGoogleServices.__billing_query_retry = 0
         SystemGoogleServices.__billing_query_waiting_for_recovery = False
         if TaskManager.existTaskChain(BILLING_QUERY_PRODUCTS_RETRY_TASK) is True:
             TaskManager.cancelTaskChain(BILLING_QUERY_PRODUCTS_RETRY_TASK)
-        SystemGoogleServices.responseProducts([])
-
-        _Log("[Billing cb] query products ERROR: code={!r} exception={!r}".format(code, exception))
 
     @staticmethod
     def __scheduleBillingQueryProductsRetry():
@@ -560,7 +571,7 @@ class SystemGoogleServices(SystemAndroid):
             if isSkip is True:
                 return
 
-            SystemGoogleServices.__cbGooglePlayBillingInitialized()
+            SystemGoogleServices.__queryBillingProducts()
 
         with TaskManager.createTaskChain(
                 Name=BILLING_QUERY_PRODUCTS_RETRY_TASK,

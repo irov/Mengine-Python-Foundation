@@ -16,13 +16,17 @@ class SystemAutoLanguage(System):
         return save
 
     def _onLoad(self, save):
-        if self._has_locale_option is True or self._is_enabled is False:
+        if self._has_locale_option is True:
             return
 
-        if Mengine.hasCurrentAccountSetting("AutoLanguageDisable"):
+        if self._is_enabled is False:
+            return
+
+        if Mengine.hasCurrentAccountSetting("AutoLanguageDisable") is True:
             self.disabled = Mengine.getCurrentAccountSettingBool("AutoLanguageDisable")
-        else:
-            self.disabled = save.get("disabled", False)
+            return
+
+        self.disabled = save.get("disabled", False)
 
     def _onRun(self):
         if self._is_enabled is True:
@@ -30,13 +34,24 @@ class SystemAutoLanguage(System):
         return True
 
     def _cbSelectAccount(self, account_id):
+        if self._has_locale_option is True:
+            return True
+
+        if Mengine.hasCurrentAccountSetting("AutoLanguageDisable") is True:
+            self.disabled = Mengine.getCurrentAccountSettingBool("AutoLanguageDisable")
+            if self.disabled is False:
+                self.setGameLangAsDevice()
+                return True
+
+        if Mengine.hasCurrentAccountSetting("SelectedLanguage") is True:
+            locale = Mengine.getCurrentAccountSettingString("SelectedLanguage")
+            if locale:
+                self.disabled = True
+                self._setLocale(locale)
+                return True
+
         if self.disabled is False:
             self.setGameLangAsDevice()
-
-        elif self._has_locale_option is False and Mengine.hasCurrentAccountSetting("SelectedLanguage"):
-            locale = Mengine.getCurrentAccountSettingString("SelectedLanguage")
-            if locale != "":
-                self._setLocale(locale)
 
         return True
 
@@ -46,12 +61,30 @@ class SystemAutoLanguage(System):
         if Mengine.hasCurrentAccount() is False:
             return
 
-        if Mengine.hasCurrentAccountSetting("AutoLanguageDisable") is False:
+        if Mengine.hasCurrentAccountSetting("AutoLanguageDisable") is True:
+            # These games save the selected language before the scene switches locale.
+            if Mengine.changeCurrentAccountSettingBool("AutoLanguageDisable", disabled) is False:
+                Trace.log("System", 0, "SystemAutoLanguage could not set the automatic language preference")
+                return
+
+        elif Mengine.hasCurrentAccountSetting("SelectedLanguage") is True:
+            locale = ""
+            if disabled is True:
+                # The account setter requires the Python byte string returned by the locale lookup.
+                current_locale = Mengine.getLocale()
+                locale = Mengine.getLocaleForLanguage(current_locale)
+                if not locale:
+                    Trace.log("System", 0, "SystemAutoLanguage could not resolve locale %r" % current_locale)
+                    return
+
+            if Mengine.changeCurrentAccountSettingString("SelectedLanguage", locale) is False:
+                Trace.log("System", 0, "SystemAutoLanguage could not set the account language")
+                return
+        else:
             return
 
-        Mengine.changeCurrentAccountSettingBool("AutoLanguageDisable", disabled)
-        Mengine.saveAccounts()
-        pass
+        if Mengine.saveAccounts() is False:
+            Trace.log("System", 0, "SystemAutoLanguage could not save the account language")
 
     def disable(self):
         self.setDisabled(True)

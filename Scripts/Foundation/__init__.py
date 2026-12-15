@@ -743,6 +743,7 @@ def onInitialize():
         , "onProductsUpdateDone"
         , "onDelayPurchased"
         , "onReleasePurchased"
+        , "onDelayedPurchaseReleased"
 
         , "onAppRated"
         , "onLocalNotificationsPress"

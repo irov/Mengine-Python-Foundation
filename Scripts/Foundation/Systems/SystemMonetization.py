@@ -253,6 +253,7 @@ class SystemMonetization(System):
             transaction.addListValue("purchased", product.id)
         if SystemMonetization.isPurchaseDelayed(product.id) is True:
             transaction.removeListValue("delayed", product.id)
+            transaction.afterCommit(Notification.notify, Notificator.onDelayedPurchaseReleased, product.id)
         if purchase_key is not None and not complete and not owned and transaction_id:
             receipts[purchase_key] = {"complete": True}
             encoded_receipts = Mengine.encodeJSON(receipts, None)
