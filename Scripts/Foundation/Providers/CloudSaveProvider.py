@@ -7,7 +7,7 @@ class CloudSaveProvider(BaseProvider):
     Subscribe before sending a request. A reply can arrive during the call.
     """
 
-    s_allowed_methods = ["read", "write", "delete"]
+    s_allowed_methods = ["read", "write", "delete", "cancel"]
 
     @staticmethod
     def read(slot, request_id, owner, interactive):
@@ -22,3 +22,10 @@ class CloudSaveProvider(BaseProvider):
     @staticmethod
     def delete(slot, request_id, owner):
         return CloudSaveProvider._call("delete", slot, request_id, owner)
+
+    @staticmethod
+    def cancel(request_id):
+        """Stop further work where supported. An already submitted change can still finish."""
+        if CloudSaveProvider.hasMethod("cancel") is False:
+            return
+        CloudSaveProvider._call("cancel", request_id)

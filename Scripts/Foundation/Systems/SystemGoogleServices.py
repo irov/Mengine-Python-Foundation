@@ -96,6 +96,7 @@ class SystemGoogleServices(SystemAndroid):
                 read=SystemGoogleServices.readSavedGame,
                 write=SystemGoogleServices.writeSavedGame,
                 delete=SystemGoogleServices.deleteSavedGame,
+                cancel=SystemGoogleServices.cancelSavedGame,
             ))
 
             AuthProvider.setProvider("Google", dict(
@@ -729,6 +730,10 @@ class SystemGoogleServices(SystemAndroid):
     @staticmethod
     def deleteSavedGame(slot, request_id, owner):
         Mengine.androidMethod(GOOGLE_GAME_SOCIAL_PLUGIN, "deleteSavedGame", slot, request_id, owner)
+
+    @staticmethod
+    def cancelSavedGame(request_id):
+        Mengine.androidMethod(GOOGLE_GAME_SOCIAL_PLUGIN, "cancelSavedGame", request_id)
 
     @staticmethod
     def __cbSavedGame(request_id, status, owner, fingerprint, saves):
