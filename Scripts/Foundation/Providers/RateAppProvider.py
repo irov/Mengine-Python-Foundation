@@ -3,7 +3,8 @@ from Foundation.Providers.BaseProvider import BaseProvider
 
 class RateAppProvider(BaseProvider):
     s_allowed_methods = [
-        "rateApp"
+        "rateApp",
+        "requestReviewIfEligible"
     ]
 
     @staticmethod
@@ -13,6 +14,13 @@ class RateAppProvider(BaseProvider):
     @staticmethod
     def rateApp():
         return RateAppProvider._call("rateApp")
+
+    @staticmethod
+    def requestReviewIfEligible():
+        if RateAppProvider.hasMethod("requestReviewIfEligible") is False:
+            return
+
+        RateAppProvider._call("requestReviewIfEligible")
 
     @staticmethod
     def _rateAppNotFoundCb():

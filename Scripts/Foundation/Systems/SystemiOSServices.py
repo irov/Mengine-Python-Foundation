@@ -50,7 +50,10 @@ class SystemiOSServices(System):
             self.setStoreKitProvider()
 
         if self.b_plugins[PLUGIN_STORE_REVIEW] is True:
-            RateAppProvider.setProvider("iOS", dict(rateApp=self.rateApp))
+            RateAppProvider.setProvider("iOS", dict(
+                rateApp=self.rateApp,
+                requestReviewIfEligible=self.requestReviewIfEligible,
+            ))
 
         if self.b_plugins[PLUGIN_USER_MESSAGING_PLATFORM] is True:
             ConsentProvider.setProvider("iOS", dict(
@@ -254,6 +257,10 @@ class SystemiOSServices(System):
         return False
 
     # --- Rate us ------------------------------------------------------------------------------------------------------
+
+    @staticmethod
+    def requestReviewIfEligible():
+        Mengine.iOSStoreReviewRequestIfEligible()
 
     @staticmethod
     def rateApp():
