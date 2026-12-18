@@ -179,7 +179,6 @@ class SystemGoogleServices(SystemAndroid):
 
             RateAppProvider.setProvider("Google", dict(
                 rateApp=SystemGoogleServices.rateApp,
-                requestReviewIfEligible=SystemGoogleServices.requestReviewIfEligible,
             ))
 
         if self.b_plugins[GOOGLE_CONSENT_PLUGIN] is True:
@@ -880,15 +879,11 @@ class SystemGoogleServices(SystemAndroid):
     # --- InAppReviews -------------------------------------------------------------------------------------------------
 
     @staticmethod
-    def requestReviewIfEligible():
-        Mengine.androidMethod(GOOGLE_IN_APP_REVIEWS_PLUGIN, "requestReviewIfEligible")
+    def rateApp(eligibility):
+        if eligibility is False:
+            _Log("[Reviews] rateApp...")
 
-    @staticmethod
-    def rateApp():
-        # starts rate app process
-        _Log("[Reviews] rateApp...")
-        Mengine.androidMethod(GOOGLE_IN_APP_REVIEWS_PLUGIN, "launchTheInAppReview")
-        pass
+        Mengine.androidMethod(GOOGLE_IN_APP_REVIEWS_PLUGIN, "launchTheInAppReview", eligibility)
 
     # callbacks
 
@@ -1023,7 +1018,7 @@ class SystemGoogleServices(SystemAndroid):
         if self.b_plugins[GOOGLE_IN_APP_REVIEWS_PLUGIN] is True:
             w_rate = Mengine.createDevToDebugWidgetButton("rate_app")
             w_rate.setTitle("Show Rate App window")
-            w_rate.setClickEvent(self.rateApp)
+            w_rate.setClickEvent(self.rateApp, False)
             widgets.append(w_rate)
 
         # Firebase Crashlytics

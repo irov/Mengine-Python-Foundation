@@ -53,7 +53,6 @@ class SystemiOSServices(System):
         if self.b_plugins[PLUGIN_STORE_REVIEW] is True:
             RateAppProvider.setProvider("iOS", dict(
                 rateApp=self.rateApp,
-                requestReviewIfEligible=self.requestReviewIfEligible,
             ))
 
         if self.b_plugins[PLUGIN_USER_MESSAGING_PLATFORM] is True:
@@ -260,13 +259,13 @@ class SystemiOSServices(System):
     # --- Rate us ------------------------------------------------------------------------------------------------------
 
     @staticmethod
-    def requestReviewIfEligible():
-        Mengine.iOSStoreReviewRequestIfEligible()
+    def rateApp(eligibility):
+        Mengine.iOSStoreReviewLaunchTheInAppReview(eligibility)
 
-    @staticmethod
-    def rateApp():
+        if eligibility is True:
+            return
+
         _Log("[Reviews] rateApp...", force=True)
-        Mengine.iOSStoreReviewLaunchTheInAppReview()
         Notification.notify(Notificator.onAppRated)
 
     # --- Consent ------------------------------------------------------------------------------------------------------
@@ -631,7 +630,7 @@ class SystemiOSServices(System):
         if self.b_plugins[PLUGIN_STORE_REVIEW] is True:
             w_rate = Mengine.createDevToDebugWidgetButton("rate_app")
             w_rate.setTitle("Show Rate App window")
-            w_rate.setClickEvent(self.rateApp)
+            w_rate.setClickEvent(self.rateApp, False)
             widgets.append(w_rate)
 
         for widget in widgets:
