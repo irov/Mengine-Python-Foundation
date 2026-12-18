@@ -1,0 +1,30 @@
+from Foundation.Providers.AuthProvider import AuthProvider
+
+
+class DummyAuth(object):
+
+    s_logged_in = False
+
+    @staticmethod
+    def setProvider():
+        AuthProvider.setProvider("Dummy", dict(
+            login=DummyAuth.login,
+            logout=DummyAuth.logout,
+            isLoggedIn=DummyAuth.isLoggedIn,
+        ))
+
+    @staticmethod
+    def login():
+        DummyAuth.s_logged_in = True
+        Notification.notify(Notificator.onUserLoggedIn)
+        return True
+
+    @staticmethod
+    def logout():
+        DummyAuth.s_logged_in = False
+        Notification.notify(Notificator.onUserLoggedOut)
+        return True
+
+    @staticmethod
+    def isLoggedIn():
+        return DummyAuth.s_logged_in is True

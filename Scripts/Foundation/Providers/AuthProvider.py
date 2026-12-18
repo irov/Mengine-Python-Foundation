@@ -11,6 +11,7 @@ class AuthProvider(BaseProvider):
 
     @staticmethod
     def _setDevProvider():
+        from Foundation.Providers.DummyAuth import DummyAuth
         DummyAuth.setProvider()
 
     @staticmethod
@@ -28,34 +29,3 @@ class AuthProvider(BaseProvider):
     @staticmethod
     def switchAccount():
         return AuthProvider._call("switchAccount")
-
-
-class DummyAuth(object):
-
-    s_logged_in = False
-
-    @staticmethod
-    def setProvider():
-        AuthProvider.setProvider("Dummy", dict(
-            login=DummyAuth.login,
-            logout=DummyAuth.logout,
-            isLoggedIn=DummyAuth.isLoggedIn
-        ))
-
-    @staticmethod
-    def login():
-        DummyAuth.s_logged_in = True
-        Notification.notify(Notificator.onUserLoggedIn)
-        return True
-
-    @staticmethod
-    def logout():
-        DummyAuth.s_logged_in = False
-        Notification.notify(Notificator.onUserLoggedOut)
-        return True
-
-    @staticmethod
-    def isLoggedIn():
-        return DummyAuth.s_logged_in is True
-
-
