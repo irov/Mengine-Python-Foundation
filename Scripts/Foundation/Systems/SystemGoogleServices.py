@@ -177,7 +177,10 @@ class SystemGoogleServices(SystemAndroid):
             _setCallback("onGoogleInAppReviewsLaunchingTheReviewSuccess", SystemGoogleServices.__cbReviewsLaunchingSuccess)
             _setCallback("onGoogleInAppReviewsLaunchingTheReviewError", SystemGoogleServices.__cbReviewsLaunchingError)
 
-            RateAppProvider.setProvider("Google", dict(rateApp=SystemGoogleServices.rateApp))
+            RateAppProvider.setProvider("Google", dict(
+                rateApp=SystemGoogleServices.rateApp,
+                requestReviewIfEligible=SystemGoogleServices.requestReviewIfEligible,
+            ))
 
         if self.b_plugins[GOOGLE_CONSENT_PLUGIN] is True:
             def _setCallback(method_name, *callback):
@@ -875,6 +878,10 @@ class SystemGoogleServices(SystemAndroid):
         pass
 
     # --- InAppReviews -------------------------------------------------------------------------------------------------
+
+    @staticmethod
+    def requestReviewIfEligible():
+        Mengine.androidMethod(GOOGLE_IN_APP_REVIEWS_PLUGIN, "requestReviewIfEligible")
 
     @staticmethod
     def rateApp():
